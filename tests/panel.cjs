@@ -90,7 +90,7 @@ const path = require("node:path");
     assert.deepEqual(await tones("#equal .transfer .person"),["green","blue"]);
     assert.deepEqual(await tones(".item"),["green","blue","blue"]);
     assert.deepEqual(await tones(".before span"),["blue","green"]);
-    assert.deepEqual(await tones(".compare + section > table th[data-tone]"),["blue","green"]);
+    assert.deepEqual(await tones("section:has(> #categories) > table th[data-tone]"),["blue","green"]);
     const sample = JSON.parse(JSON.stringify(data));
     for(const width of [980,375,320]){
       await page.setViewportSize({width,height:width<500?2040:1650});
@@ -218,6 +218,12 @@ const path = require("node:path");
     assert.deepEqual(await order(),["6","3","1","0","2","4","5"]);
     for (const width of [980,768,375,320]) {
       await page.setViewportSize({width,height:4000});
+      const layout = await el("#view > *").evaluateAll(blocks=>blocks.map(block=>({
+        label:block.querySelector("h2")?.textContent.split(" · ")[0] ?? block.querySelectorAll(".summary").length,
+        top:block.getBoundingClientRect().top, bottom:block.getBoundingClientRect().bottom
+      })));
+      assert.deepEqual(layout.map(b=>b.label),[4,"Einnahmen","Wer zahlt was?","Fixkosten pro Monat","Monatlicher Ausgleich"]);
+      assert(layout.every((b,i)=>!i || b.top>=layout[i-1].bottom));
       const [a,b] = await el(".payer").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
       assert(width>=768 ? a.right<=b.left && a.top===b.top : a.bottom<=b.top && a.left===b.left);
       for (const dark of [false,true]) {
@@ -252,7 +258,7 @@ const path = require("node:path");
           await el("#categories").screenshot({
             path:path.join(process.env.PREVIEW,"budget-tabelle"+width+(dark?"-dark":"")+".png")
           });
-          if (width===980) await el("main section:last-child").screenshot({
+          if (width===980) await el("section:has(> .payer-grid)").screenshot({
             path:path.join(process.env.PREVIEW,"budget-kategorien"+(dark?"-dark":"")+".png")
           });
         }

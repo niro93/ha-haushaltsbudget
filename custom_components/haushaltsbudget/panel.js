@@ -301,16 +301,17 @@ class BudgetPanel extends HTMLElement {
         ${summary("Gemeinsame Fixkosten",r.shared)}
         ${r.income ? summary("Frei verfügbar",r.free) : summary("Persönliche Fixkosten",r.cost-r.shared)}
       </div>
-      <section class="compare" aria-live="polite">
-        <h2>Monatlicher Ausgleich</h2>
-        <div class="columns"><span>Aufteilung</span><span>Überweisung</span>
-          ${names.map((name,i)=>`<span class="person marked" data-tone="${color(i)}">Übrig für ${name}</span>`).join("")}</div>
-        ${model("equal","50:50","Gemeinsame Kosten je zur Hälfte")}
-        ${model("weighted","Nach Einkommen",`${person(0)} ${percent[0]} · ${person(1)} ${percent[1]}`)}
-        ${model("balanced","Gleich viel übrig","Alle Einnahmen und Fixkosten")}
-        <div class="before"><strong>Vor der Überweisung</strong>
-          ${names.map((name,i)=>`<span data-tone="${color(i)}">${name} <strong class="${r.before[i]<0?"negative":""}">${euro(r.before[i])}</strong></span>`).join("")}
+      <section>
+        <div class="row"><h2>Einnahmen · ${euro(r.income)}</h2>
+          <div class="actions"><button id="people">Namen und Gehälter</button><button id="extra">+ Einnahme</button></div>
         </div>
+        ${extras.length ? `<table>${head}<tbody>${row("Nettogehalt",d.income)}</tbody></table>
+        <div class="items">${extras.map((x,i)=>`
+          <button class="item extra" data-index="${i}" data-tone="${color(x.recipient)}">
+            <span>${esc(x.name)}<small>${person(x.recipient)} · ${x.include?"Zählt für die Einkommensquote":"Ohne Einfluss auf die Einkommensquote"}</small></span>
+            <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
+            <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span>›</span>
+          </button>`).join("")}</div>` : ""}
       </section>
       <section>
         <h2>Wer zahlt was?</h2>
@@ -338,18 +339,6 @@ class BudgetPanel extends HTMLElement {
         </details>
       </section>
       <section>
-        <div class="row"><h2>Einnahmen · ${euro(r.income)}</h2>
-          <div class="actions"><button id="people">Namen und Gehälter</button><button id="extra">+ Einnahme</button></div>
-        </div>
-        ${extras.length ? `<table>${head}<tbody>${row("Nettogehalt",d.income)}</tbody></table>
-        <div class="items">${extras.map((x,i)=>`
-          <button class="item extra" data-index="${i}" data-tone="${color(x.recipient)}">
-            <span>${esc(x.name)}<small>${person(x.recipient)} · ${x.include?"Zählt für die Einkommensquote":"Ohne Einfluss auf die Einkommensquote"}</small></span>
-            <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
-            <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span>›</span>
-          </button>`).join("")}</div>` : ""}
-      </section>
-      <section>
         <h2>Fixkosten pro Monat</h2>
         <div class="payer-grid">${names.map((name,i)=>`
           <article class="payer" data-tone="${color(i)}" aria-labelledby="payer-${i}">
@@ -361,6 +350,17 @@ class BudgetPanel extends HTMLElement {
             ${expenseGroup(expensesByPayer[i].shared,"Gemeinsame Fixkosten",r.paid[i])}
             ${expenseGroup(expensesByPayer[i].personal,"Persönliche Fixkosten",r.personal[i])}
           </article>`).join("")}</div>
+      </section>
+      <section class="compare" aria-live="polite">
+        <h2>Monatlicher Ausgleich</h2>
+        <div class="columns"><span>Aufteilung</span><span>Überweisung</span>
+          ${names.map((name,i)=>`<span class="person marked" data-tone="${color(i)}">Übrig für ${name}</span>`).join("")}</div>
+        ${model("equal","50:50","Gemeinsame Kosten je zur Hälfte")}
+        ${model("weighted","Nach Einkommen",`${person(0)} ${percent[0]} · ${person(1)} ${percent[1]}`)}
+        ${model("balanced","Gleich viel übrig","Alle Einnahmen und Fixkosten")}
+        <div class="before"><strong>Vor der Überweisung</strong>
+          ${names.map((name,i)=>`<span data-tone="${color(i)}">${name} <strong class="${r.before[i]<0?"negative":""}">${euro(r.before[i])}</strong></span>`).join("")}
+        </div>
       </section>`;
     this.$("#people").onclick = () => this.edit("people");
     this.shadowRoot.querySelectorAll(".add-expense").forEach(button => {
