@@ -6,6 +6,7 @@ from pathlib import Path
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 
 from . import storage
 from .backup import BackupInProgress, database_access
@@ -13,6 +14,7 @@ from .budget import calculate
 
 DOMAIN = "haushaltsbudget"
 URL = "/haushaltsbudget_static/panel.js"
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass, config):
@@ -35,7 +37,7 @@ async def async_setup_entry(hass, entry):
     await panel_custom.async_register_panel(
         hass, frontend_url_path=DOMAIN, webcomponent_name="haushaltsbudget-panel",
         sidebar_title="Haushaltsbudget", sidebar_icon="mdi:wallet-outline",
-        module_url=f"{URL}?v=0.1.12", require_admin=True, embed_iframe=False,
+        module_url=f"{URL}?v=0.1.13", require_admin=True, embed_iframe=False,
     )
     hass.data[DOMAIN] = path
     return True
