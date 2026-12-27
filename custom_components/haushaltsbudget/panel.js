@@ -3,13 +3,15 @@ const euro = cents => currency.format(cents / 100);
 const editAmount = cents => (cents / 100).toFixed(2).replace(".", ",");
 const periods = {1:"Monatlich", 3:"Vierteljährlich", 6:"Halbjährlich", 12:"Jährlich"};
 const categories = {
-  other:"Sonstiges", home:"Wohnung", car:"Auto", food:"Familienbedarf", subscription:"Abo"
+  other:"Sonstiges", home:"Wohnung", car:"Auto", food:"Familienbedarf",
+  subscription:"Abo", insurance:"Versicherung"
 };
 const categoryIcons = {
   home:"M3 10 12 3l9 7v10H3z M9 20v-7h6v7",
   car:"M3 12l2-6h14l2 6v6H3z M3 12h18 M6 15h1 M17 15h1 M5 18v2 M19 18v2",
   food:"M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z",
   subscription:"M4 10a8 8 0 0 1 14-3l2 2 M20 4v5h-5 M20 14a8 8 0 0 1-14 3l-2-2 M4 20v-5h5",
+  insurance:"M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5Z M8.5 11.5l2.5 2.5 4.5-5",
   other:"M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"
 };
 const badge = (key, label=categories[key]) => `<span class="category" data-category="${key}">
@@ -103,11 +105,13 @@ const styles = `
   [data-category=car]{--cat-ink:#934200;--cat-bg:#ffefd9}
   [data-category=food]{--cat-ink:#a3275b;--cat-bg:#fce7f1}
   [data-category=subscription]{--cat-ink:#006672;--cat-bg:#def6f9}
+  [data-category=insurance]{--cat-ink:#705300;--cat-bg:#fff4bb}
   [data-category=other]{--cat-ink:#475569;--cat-bg:#e9edf3}
   :host([dark]) [data-category=home]{--cat-ink:#d7baff;--cat-bg:#3f2d5a}
   :host([dark]) [data-category=car]{--cat-ink:#ffc179;--cat-bg:#503319}
   :host([dark]) [data-category=food]{--cat-ink:#ffacce;--cat-bg:#53283e}
   :host([dark]) [data-category=subscription]{--cat-ink:#8ae5ed;--cat-bg:#143e47}
+  :host([dark]) [data-category=insurance]{--cat-ink:#ffe173;--cat-bg:#463d14}
   :host([dark]) [data-category=other]{--cat-ink:#d6deea;--cat-bg:#354150}
   .category{display:inline-flex;align-items:center;justify-self:start;gap:6px;border-radius:8px;
     background:var(--cat-bg);color:var(--cat-ink);padding:5px 9px;font-size:13px;font-weight:550}
@@ -260,6 +264,7 @@ class BudgetPanel extends HTMLElement {
           <div class="row">${badge("home")}<strong>${euro(r.home)}</strong></div>
           <div class="row"><div>${badge("food")}<small>${esc(familyHint)}</small></div><strong>${euro(r.food)}</strong></div>
           <div class="row">${badge("subscription","Abos")}<strong>${euro(r.subscription)}</strong></div>
+          <div class="row">${badge("insurance","Versicherungen")}<strong>${euro(r.insurance)}</strong></div>
           <div class="row">${badge("other")}<strong>${euro(r.other)}</strong></div>
         </details>
       </section>

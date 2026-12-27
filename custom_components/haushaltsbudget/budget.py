@@ -3,7 +3,7 @@
 from fractions import Fraction
 
 # "food" bleibt der gespeicherte Schlüssel für den erweiterten Familienbedarf.
-HOUSEHOLD_CATEGORIES = ("home", "food", "subscription", "other")
+HOUSEHOLD_CATEGORIES = ("home", "food", "subscription", "insurance", "other")
 
 
 def empty_budget():

@@ -31,10 +31,11 @@ Das Häkchen **Bei der Aufteilung nach Einkommen berücksichtigen** ist anfangs 
 
 Eine Autoversicherung von 1.200 € pro Jahr erfasst du einmal mit dem Betrag `1200,00` und dem Intervall **Jährlich**. Die Ansicht zeigt 100 € pro Monat. Bei **Persönlich** trägt die angegebene Person die Kosten allein. Bei **Gemeinsam** geht der Monatswert in die Aufteilung ein.
 
-Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Auto je Person, Familienbedarf, Abos und Sonstiges. Dieselben Symbole und Farben kennzeichnen die Kategorien in der Fixkostenliste. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
+Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Auto je Person, Familienbedarf, Abos, Versicherungen und Sonstiges. Dieselben Symbole und Farben kennzeichnen die Kategorien in der Fixkostenliste. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
 
 - **Familienbedarf** umfasst beispielsweise Lebensmittel, Windeln, Babynahrung und Tierfutter. Bisherige Einträge unter „Lebensmittel & Haustier“ erscheinen automatisch hier.
 - **Abo** fasst laufende Abonnements wie Streaming, Cloudspeicher und Zeitschriften zusammen. Jahresabos zählen mit einem Zwölftel ihres Preises pro Monat. Bestehende Abos kannst du durch Antippen des Postens dieser Kategorie zuordnen.
+- **Versicherung** fasst persönliche und gemeinsame Versicherungsbeiträge zusammen. Bestehende Posten behalten ihre Kategorie. Wenn du eine Autoversicherung von **Auto** zu **Versicherung** verschiebst, zählt ihr Monatsbetrag nur noch zur Versicherungssumme.
 
 Die Monatswerte ergeben sich aus dem Rechnungsbetrag geteilt durch 1, 3, 6 oder 12. Kombinierte Beträge mit verschiedenen Intervallen bitte einzeln erfassen. Die Summen verwenden ungerundete Monatswerte. Daher kann die Summe gerundeter Einzelzeilen um Centbeträge abweichen.
 

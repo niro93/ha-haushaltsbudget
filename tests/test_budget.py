@@ -130,6 +130,20 @@ class BudgetTest(unittest.TestCase):
         for key in ("cost", "equal", "weighted", "free"):
             self.assertEqual(result[key], uncategorized[key])
 
+    def test_insurance_reassignment(self):
+        self.data["expenses"] = [
+            expense(120000, months=12, shared=False, category="car"),
+            expense(4500, months=3, payer=1, category="insurance"),
+        ]
+        before = calculate(self.data)
+        self.assertEqual(before["insurance"], 1500)
+        self.data["expenses"][0]["category"] = "insurance"
+        after = calculate(self.data)
+        self.assertEqual(after["insurance"], 11500)
+        self.assertEqual(after["car"], [0, 0])
+        for key in ("cost", "equal", "weighted", "balanced", "free"):
+            self.assertEqual(before[key], after[key])
+
     def test_reverse(self):
         self.data["expenses"] = [expense(70000), expense(80000, payer=1)]
         self.assertEqual(calculate(self.data)["weighted"]["transfer"],-20000)

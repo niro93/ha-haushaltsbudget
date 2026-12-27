@@ -123,9 +123,15 @@ const path = require("node:path");
     await el(".item:not(.extra)").first().click();
     assert.equal(await el("[name=months]").inputValue(),"12");
     await el("[name=amount]").fill("600");
+    await el("[name=category]").selectOption({label:"Versicherung"});
+    assert.equal(await el("[name=category]").getAttribute("data-category"),"insurance");
     await submit();
+    await el("#categories summary").click();
+    assert.match(await el("#categories").innerText(),/Versicherungen\s+50,00/);
+    await el("#categories summary").click();
     assert.match(await el(".item:not(.extra)").first().innerText(),/50,00/);
     await el(".item:not(.extra)").first().click();
+    assert.equal(await el("[name=category]").inputValue(),"insurance");
     page.once("dialog", dialog=>dialog.accept());
     await el("#delete").click();
     await el("dialog").waitFor({state:"hidden"});
@@ -179,6 +185,7 @@ const path = require("node:path");
     data.expenses.push(
       {name:"Wocheneinkäufe",payer:1,shared:true,amount:40000,months:1,category:"food"},
       {name:"Streaming",payer:0,shared:true,amount:12000,months:12,category:"subscription"},
+      {name:"Hausratversicherung",payer:1,shared:true,amount:9000,months:12,category:"insurance"},
       {name:"Vereinsbeitrag",payer:1,shared:false,amount:4500,months:3,category:"other"}
     );
     await el("#refresh").click();
@@ -193,8 +200,8 @@ const path = require("node:path");
           color:getComputedStyle(e).color, text:e.innerText.trim(),
           fits:e.scrollWidth<=e.clientWidth && e.offsetHeight<44
         })));
-        assert.deepEqual(badges.map(b=>b.text),["Auto","Wohnung","Familienbedarf","Abo","Sonstiges"]);
-        assert.equal(new Set(badges.map(b=>b.color)).size,5);
+        assert.deepEqual(badges.map(b=>b.text),["Auto","Wohnung","Familienbedarf","Abo","Versicherung","Sonstiges"]);
+        assert.equal(new Set(badges.map(b=>b.color)).size,6);
         assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
         assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
         if (process.env.PREVIEW && width!==320) {
@@ -211,6 +218,6 @@ const path = require("node:path");
       }
     }
     assert.deepEqual(errors,[]);
-    console.log("OK: Gehälter, drei Modelle, Restbeträge, Farbtausch, fünf Kategorien, Hell/Dunkel, Breiten 980/375/320");
+    console.log("OK: Gehälter, drei Modelle, Restbeträge, Farbtausch, sechs Kategorien, Hell/Dunkel, Breiten 980/375/320");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});
