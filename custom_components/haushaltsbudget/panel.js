@@ -2,7 +2,10 @@ const currency = new Intl.NumberFormat("de-DE", {style: "currency", currency: "E
 const euro = cents => currency.format(cents / 100);
 const editAmount = cents => (cents / 100).toFixed(2).replace(".", ",");
 const periods = {1:"Monatlich", 3:"Vierteljährlich", 6:"Halbjährlich", 12:"Jährlich"};
-const categories = {other:"Sonstiges", home:"Wohnung", car:"Auto", food:"Lebensmittel & Haustier"};
+const categories = {
+  other:"Sonstiges", home:"Wohnung", car:"Auto", food:"Familienbedarf", subscription:"Abo"
+};
+const familyHint = "Lebensmittel, Kind & Haustier";
 const esc = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")
   .replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 
@@ -46,6 +49,8 @@ const styles = `
   .item strong{text-align:right}.items{margin:10px 0}.item:last-child{border:0}
   .item span:last-child{text-align:center}.item .original{text-align:right}
   details{margin-top:12px}summary{cursor:pointer;min-height:35px;padding-top:6px}
+  details .row{padding:7px 0}details .row span{flex:1;min-width:130px}
+  small[hidden]{display:none}
   dialog{background:var(--paper);color:inherit;border:0;border-radius:18px;width:min(460px,94%);padding:22px}
   dialog::backdrop{background:rgb(0 0 0/.45)}form{display:grid;gap:14px}
   label{display:grid;gap:5px;min-width:0}input,select{border:1px solid var(--line);border-radius:8px;
@@ -149,10 +154,11 @@ class BudgetPanel extends HTMLElement {
         </tbody></table>
         <div class="row transfer" aria-live="polite">${!split ? "Für diese Aufteilung muss mindestens ein Einkommen berücksichtigt werden."
           : !t ? "Niemand schuldet dem anderen etwas." : `<span>${names[t>0?1:0]} würde ${names[t>0?0:1]} monatlich <strong>${euro(Math.abs(t))}</strong> schulden.</span>`}</div>
-        <details ${infoOpen?"open":""}><summary>Auto, Wohnung und Lebensmittel</summary>
+        <details ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
           <table>${head}<tbody>${row("Auto",r.car)}</tbody></table>
           <div class="row"><span>Wohnung</span><strong>${euro(r.home)}</strong></div>
-          <div class="row"><span>Lebensmittel &amp; Haustier</span><strong>${euro(r.food)}</strong></div>
+          <div class="row"><span>Familienbedarf<small>${esc(familyHint)}</small></span><strong>${euro(r.food)}</strong></div>
+          <div class="row"><span>Abos</span><strong>${euro(r.subscription)}</strong></div>
         </details>
       </section>
       <section>
@@ -217,7 +223,8 @@ class BudgetPanel extends HTMLElement {
         <small>Die Einnahme zählt immer zum verfügbaren Budget.</small>` : `
         <div class="fields">${select("payer","Wer zahlt?",d.names,x.payer)}
         ${select("shared","Kostenart",{yes:"Gemeinsam",no:"Persönlich"},x.shared?"yes":"no")}</div>
-        ${select("category","Kategorie",categories,x.category)}`;
+        ${select("category","Kategorie",categories,x.category)}
+        <small id="familyHint" hidden>${esc(familyHint)}</small>`;
     dialog.innerHTML = `<form autocomplete="off">
       <h2 id="heading">${heading}</h2>
       ${people ? d.names.map((name,i)=>`<div class="fields">
@@ -242,6 +249,11 @@ class BudgetPanel extends HTMLElement {
       this.request({...d, [key]:items.filter((_,i)=>i!==index)});
     };
     if (!people) {
+      if (!extra) {
+        const category = form.elements.category;
+        category.onchange = () => { this.$("#familyHint").hidden = category.value !== "food"; };
+        category.onchange();
+      }
       form.oninput = () => {
         const output = this.$("output");
         try {

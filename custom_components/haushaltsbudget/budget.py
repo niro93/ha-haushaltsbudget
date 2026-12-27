@@ -2,6 +2,9 @@
 
 from fractions import Fraction
 
+# "food" bleibt der gespeicherte Schlüssel für den erweiterten Familienbedarf.
+HOUSEHOLD_CATEGORIES = ("home", "food", "subscription")
+
 
 def empty_budget():
     return {"names": ["Person 1", "Person 2"], "income": [0, 0], "extras": [], "expenses": []}
@@ -44,7 +47,7 @@ def validate(data):
                 or type(row["payer"]) is not int or row["payer"] not in (0, 1)
                 or type(row["shared"]) is not bool
                 or type(row["months"]) is not int or row["months"] not in (1, 3, 6, 12)
-                or row["category"] not in ("other", "home", "car", "food")):
+                or row["category"] not in ("other", "car", *HOUSEHOLD_CATEGORIES)):
             raise ValueError("Bitte Bezeichnung, Betrag und Zuordnung der Kosten prüfen.")
 
 
@@ -70,7 +73,7 @@ def calculate(data):
     basis_total = sum(basis)
     total = sum(salary)
     paid, personal, car = [0, 0], [0, 0], [0, 0]
-    groups = {"home": 0, "food": 0}
+    groups = dict.fromkeys(HOUSEHOLD_CATEGORIES, 0)
     monthly = []
     for item in data["expenses"]:
         amount = Fraction(item["amount"], item["months"])
@@ -102,8 +105,9 @@ def calculate(data):
         "extra_monthly": extra_monthly, "earnings": salary, "basis": basis,
         "monthly": monthly, "income": total, "shared": cents(shared),
         "billed": billed, "paid": list(map(cents, paid)), "personal": list(map(cents, personal)),
-        "car": list(map(cents, car)), "home": cents(groups["home"]),
-        "food": cents(groups["food"]), "cost": cost, "free": total - cost,
+        "car": list(map(cents, car)),
+        **{key: cents(amount) for key, amount in groups.items()},
+        "cost": cost, "free": total - cost,
         "equal": split(Fraction(1, 2)),
         "weighted": split(Fraction(basis[1], basis_total)) if basis_total else None,
     }

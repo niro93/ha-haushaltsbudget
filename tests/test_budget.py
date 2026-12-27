@@ -105,6 +105,24 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(r["weighted"]["free"],[145000,95000])
         self.assertEqual((r["car"],r["food"],r["home"]),([65000,0],45000,120000))
 
+    def test_family_and_subscription_totals(self):
+        self.data["expenses"] = [
+            expense(20000, category="food"),
+            expense(7500, payer=1, category="food"),
+            expense(12000, months=12, category="subscription"),
+            expense(499, payer=1, shared=False, category="subscription"),
+        ]
+        result = calculate(self.data)
+        self.assertEqual(result["food"], 27500)
+        self.assertEqual(result["subscription"], 1499)
+        self.assertEqual(result["cost"], 28999)
+        for item in self.data["expenses"]:
+            item["category"] = "other"
+        uncategorized = calculate(self.data)
+        self.assertEqual(uncategorized["subscription"], 0)
+        for key in ("cost", "equal", "weighted", "free"):
+            self.assertEqual(result[key], uncategorized[key])
+
     def test_reverse(self):
         self.data["expenses"] = [expense(70000), expense(80000, payer=1)]
         self.assertEqual(calculate(self.data)["weighted"]["transfer"],-20000)
