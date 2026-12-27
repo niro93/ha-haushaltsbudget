@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.sqlite3*
+*.xlsx
+*.zip
+*.db*
+*.sqlite*
+*.xls*
+*.csv
+.env
+/budget*.png
+/.storage/

@@ -1,0 +1,46 @@
+# Haushaltsbudget für Home Assistant
+
+Eine Monatsübersicht für zwei Personen. Pro Fixkostenposten gebt ihr Betrag, Zahlungsintervall, zahlende Person, Kostenart und Kategorie an. Die Ansicht zeigt, wer welchen Betrag regelmäßig zahlt und wer wem rechnerisch etwas schulden würde. Es gibt weder Buchungen noch einen laufenden Schuldenstand.
+
+## Installation mit HACS
+
+1. Öffne in HACS das Menü **⋮ → Benutzerdefinierte Repositories**.
+2. Füge `https://github.com/niro93/ha-haushaltsbudget` als **Integration** hinzu.
+3. Suche in HACS nach **Haushaltsbudget**, lade die Integration herunter und starte Home Assistant neu.
+
+Für die manuelle Installation kopierst du alternativ den Ordner `custom_components/haushaltsbudget` aus dem Repository in den Ordner `custom_components` deiner Home-Assistant-Konfiguration und startest Home Assistant neu.
+
+## Einrichtung
+
+Die erste Einrichtung startet mit zwei Platzhaltern, 0 € Einkommen und leeren Listen. Alle Namen und Beträge gibst du in Home Assistant ein. Bei einer erneuten Einrichtung lädt die Integration eine bereits vorhandene lokale Datenbank.
+
+1. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle **Haushaltsbudget**.
+2. Öffne **Haushaltsbudget** in der Seitenleiste. Lade die Seite bei Bedarf neu. Die Oberfläche und die Daten sind für alle HA-Administratoren zugänglich.
+3. Trage unter **Namen und Gehälter** beide Namen ein. Für eine reine 50:50-Übersicht können beide Einkommen bei null bleiben.
+4. Lege unter **+ Posten** die Fixkosten an. Tippe später auf einen vorhandenen Posten, um ihn zu ändern oder zu löschen. Mit **Neu laden** siehst du Änderungen von anderen Geräten.
+
+## Weitere Einnahmen
+
+Über **+ Einnahme** erfasst ihr etwa Kindergeld mit eigenem Betrag, Intervall und Empfänger. Tragt es nicht zusätzlich beim Nettogehalt ein. Der monatliche Anteil erhöht immer das verfügbare Einkommen dieser Person und das Gesamtbudget.
+
+Das Häkchen **Bei der Aufteilung nach Einkommen berücksichtigen** ist anfangs gesetzt. Entfernt es bei Einnahmen, die den Verteilungsschlüssel nicht verändern sollen. Bei 50:50 haben Einnahmen keinen Einfluss auf die Verteilung.
+
+## Monatliche Kosten
+
+Eine Autoversicherung von 1.200 € pro Jahr erfasst du einmal mit dem Betrag `1200,00` und dem Intervall **Jährlich**. Die Ansicht zeigt 100 € pro Monat. Bei **Persönlich** trägt die angegebene Person die Kosten allein. Bei **Gemeinsam** geht der Monatswert in die Aufteilung ein. Die Kategorie beeinflusst nur die Zusatzsummen für Wohnung, Auto je Person und Lebensmittel samt Haustier.
+
+Die Monatswerte ergeben sich aus dem Rechnungsbetrag geteilt durch 1, 3, 6 oder 12. Kombinierte Beträge mit verschiedenen Intervallen bitte einzeln erfassen. Die Summen verwenden ungerundete Monatswerte. Daher kann die Summe gerundeter Einzelzeilen um Centbeträge abweichen.
+
+**50:50** verteilt die gemeinsamen Kosten hälftig. **Nach Einkommen** verwendet die jeweiligen Anteile am gemeinsamen Monatsnetto. Die Differenz zwischen dem eigenen Anteil und den selbst getragenen gemeinsamen Fixkosten bestimmt den monatlichen Ausgleich. Die Auswahl wechselt nur die Ansicht. Es werden keine Überweisungen ausgelöst oder Zahlungen erfasst.
+
+## Lokale Daten und Sicherung
+
+Die Integration speichert den aktuellen Stand in `haushaltsbudget.sqlite3` direkt im Home-Assistant-Konfigurationsordner. Die Datei enthält die Daten im Klartext. Sie bleibt auch nach dem Entfernen der Integration erhalten. Schütze den Zugriff auf Konfigurationsdateien und Backups entsprechend. Die Integration liest keine anderen HA-Entitäten aus und veröffentlicht keine Gehälter als Sensoren.
+
+Sichere die **Home-Assistant-Konfiguration** mit. Die gesonderte Auswahl für die HA-Verlaufsdatenbank betrifft die Recorder-Datei. Während einer von Home Assistant angekündigten Sicherung pausieren Datenbankzugriffe. Falls dann beim Speichern ein Hinweis erscheint, speichere anschließend erneut. Ein Backup ist erst nach der Einrichtung und dem Eintragen der Daten für die Wiederherstellung dieses Stands geeignet.
+
+Die Integration überträgt keine Haushaltsdaten an GitHub. Die Oberfläche ist deutschsprachig.
+
+## Lokale Prüfungen
+
+Mit `python -m unittest discover -s tests -v` lassen sich Berechnung, Speicherung und eine simulierte Sicherung samt erneutem Öffnen testen. `node tests/panel.cjs` benötigt Playwright, Edge und Python und prüft das Panel mit simuliertem HA-Datentransport. Die Tests ersetzen keinen Installations- oder Wiederherstellungstest in Home Assistant.

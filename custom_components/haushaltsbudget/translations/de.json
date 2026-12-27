@@ -1,0 +1,12 @@
+{
+  "title": "Haushaltsbudget",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Haushaltsbudget einrichten",
+        "description": "Öffne anschließend Haushaltsbudget in der Seitenleiste. Alle Administratoren können die Daten lesen und ändern. Die lokale Datenbank bleibt beim Entfernen erhalten."
+      }
+    },
+    "abort": {"already_configured": "Das Haushaltsbudget ist bereits eingerichtet."}
+  }
+}

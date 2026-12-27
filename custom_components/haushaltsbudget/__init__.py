@@ -1,0 +1,90 @@
+"""Lokales Haushaltsbudget für zwei Personen."""
+
+import sqlite3
+from pathlib import Path
+
+from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.exceptions import ConfigEntryNotReady
+
+from . import storage
+from .backup import BackupInProgress, database_access
+from .budget import calculate
+
+DOMAIN = "haushaltsbudget"
+URL = "/haushaltsbudget_static/panel.js"
+
+
+async def async_setup(hass, config):
+    """Einmalige Registrierung, auch bei erneutem Laden des Eintrags."""
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(URL, str(Path(__file__).with_name("panel.js")), False)
+    ])
+    websocket_api.async_register_command(hass, get_budget)
+    websocket_api.async_register_command(hass, save_budget)
+    return True
+
+
+async def async_setup_entry(hass, entry):
+    path = hass.config.path("haushaltsbudget.sqlite3")
+    try:
+        async with database_access(hass):
+            await hass.async_add_executor_job(storage.load, path)
+    except (sqlite3.Error, ValueError, OSError, BackupInProgress) as exc:
+        raise ConfigEntryNotReady("Haushaltsbudget kann nicht geöffnet werden.") from exc
+    await panel_custom.async_register_panel(
+        hass, frontend_url_path=DOMAIN, webcomponent_name="haushaltsbudget-panel",
+        sidebar_title="Haushaltsbudget", sidebar_icon="mdi:wallet-outline",
+        module_url=f"{URL}?v=0.1.0", require_admin=True, embed_iframe=False,
+    )
+    hass.data[DOMAIN] = path
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    hass.data.pop(DOMAIN, None)
+    frontend.async_remove_panel(hass, DOMAIN)
+    return True
+
+
+@websocket_api.websocket_command({"type": f"{DOMAIN}/get"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def get_budget(hass, connection, msg):
+    await _respond(hass, connection, msg, write=False)
+
+
+@websocket_api.websocket_command({"type": f"{DOMAIN}/save", "revision": int, "data": dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def save_budget(hass, connection, msg):
+    await _respond(hass, connection, msg, write=True)
+
+
+async def _respond(hass, connection, msg, *, write):
+    path = hass.data.get(DOMAIN)
+    if path is None:
+        connection.send_error(msg["id"], "unavailable", "Haushaltsbudget ist nicht aktiv.")
+        return
+    try:
+        async with database_access(hass):
+            if write:
+                data = msg.get("data")
+                revision = await hass.async_add_executor_job(
+                    storage.save, path, msg.get("revision"), data
+                )
+            else:
+                revision, data = await hass.async_add_executor_job(storage.load, path)
+        result = calculate(data)
+    except BackupInProgress:
+        connection.send_error(msg["id"], "backup_busy",
+                              "Sicherung läuft. Bitte nach der Sicherung erneut versuchen.")
+    except storage.ConflictError:
+        connection.send_error(msg["id"], "conflict",
+                              "Die Daten wurden geändert. Bitte neu laden und erneut bearbeiten.")
+    except (ValueError, sqlite3.Error, OSError) as exc:
+        message = (str(exc) if write and isinstance(exc, ValueError)
+                   else "Datenbankfehler. Bitte die lokale Datei prüfen.")
+        connection.send_error(msg["id"], "budget_error", message)
+    else:
+        connection.send_result(msg["id"], {"revision": revision, "data": data, "result": result})

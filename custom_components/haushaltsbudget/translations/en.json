@@ -1,0 +1,12 @@
+{
+  "title": "Haushaltsbudget",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Haushaltsbudget",
+        "description": "Open Haushaltsbudget in the sidebar after setup. All administrators can read and edit the budget. The local database is kept when removing the integration. The panel is in German."
+      }
+    },
+    "abort": {"already_configured": "The budget is already configured."}
+  }
+}
