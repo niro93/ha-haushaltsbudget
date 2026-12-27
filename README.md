@@ -19,6 +19,8 @@ Die erste Einrichtung startet mit zwei Platzhaltern, 0 € Einkommen und leeren 
 3. Trage unter **Namen und Gehälter** beide Namen ein. Für eine reine 50:50-Übersicht können beide Einkommen bei null bleiben.
 4. Lege unter **+ Posten** die Fixkosten an. Tippe später auf einen vorhandenen Posten, um ihn zu ändern oder zu löschen. Mit **Neu laden** siehst du Änderungen von anderen Geräten.
 
+Die erste Person ist blau markiert, die zweite grün. Unter **Namen und Gehälter → Farben tauschen** könnt ihr die Zuordnung umkehren. Nach dem Speichern gilt sie auf allen Geräten. Bei einer Ausgabe kennzeichnet die Farbe, wer zahlt, bei einer Einnahme, wer sie erhält.
+
 ## Weitere Einnahmen
 
 Über **+ Einnahme** erfasst ihr etwa Kindergeld mit eigenem Betrag, Intervall und Empfänger. Tragt es nicht zusätzlich beim Nettogehalt ein. Der monatliche Anteil erhöht immer das verfügbare Einkommen dieser Person und das Gesamtbudget.
@@ -29,7 +31,7 @@ Das Häkchen **Bei der Aufteilung nach Einkommen berücksichtigen** ist anfangs 
 
 Eine Autoversicherung von 1.200 € pro Jahr erfasst du einmal mit dem Betrag `1200,00` und dem Intervall **Jährlich**. Die Ansicht zeigt 100 € pro Monat. Bei **Persönlich** trägt die angegebene Person die Kosten allein. Bei **Gemeinsam** geht der Monatswert in die Aufteilung ein.
 
-Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Auto je Person, Familienbedarf und Abos. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
+Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Auto je Person, Familienbedarf, Abos und Sonstiges. Dieselben Symbole und Farben kennzeichnen die Kategorien in der Fixkostenliste. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
 
 - **Familienbedarf** umfasst beispielsweise Lebensmittel, Windeln, Babynahrung und Tierfutter. Bisherige Einträge unter „Lebensmittel & Haustier“ erscheinen automatisch hier.
 - **Abo** fasst laufende Abonnements wie Streaming, Cloudspeicher und Zeitschriften zusammen. Jahresabos zählen mit einem Zwölftel ihres Preises pro Monat. Bestehende Abos kannst du durch Antippen des Postens dieser Kategorie zuordnen.

@@ -126,6 +126,7 @@ class BudgetTest(unittest.TestCase):
             item["category"] = "other"
         uncategorized = calculate(self.data)
         self.assertEqual(uncategorized["subscription"], 0)
+        self.assertEqual(uncategorized["other"], result["cost"])
         for key in ("cost", "equal", "weighted", "free"):
             self.assertEqual(result[key], uncategorized[key])
 
@@ -194,6 +195,19 @@ class BudgetTest(unittest.TestCase):
             self.assertEqual(load(path),(1,self.data))
             self.assertEqual(save(path,1,original),2)
             self.assertEqual(load(path),(2,original))
+
+    def test_colors_do_not_change_budget(self):
+        self.data["expenses"] = [expense(12345)]
+        swapped = dict(self.data, swap_colors=True)
+        self.assertEqual(calculate(swapped), calculate(self.data))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"test.db"
+            rev, original = load(path)
+            self.assertNotIn("swap_colors", original)
+            save(path, rev, swapped)
+            self.assertEqual(load(path)[1], swapped)
+        with self.assertRaises(ValueError):
+            calculate(dict(self.data, swap_colors="false"))
 
     def test_validation(self):
         for item in [expense(1,5), expense(-1), expense(True), expense(1,payer=2), expense(1.0)]:

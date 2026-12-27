@@ -3,7 +3,7 @@
 from fractions import Fraction
 
 # "food" bleibt der gespeicherte Schlüssel für den erweiterten Familienbedarf.
-HOUSEHOLD_CATEGORIES = ("home", "food", "subscription")
+HOUSEHOLD_CATEGORIES = ("home", "food", "subscription", "other")
 
 
 def empty_budget():
@@ -19,8 +19,10 @@ def valid_money(value):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"extras"} != {"names", "income", "expenses"}:
+    if not isinstance(data, dict) or set(data) - {"extras", "swap_colors"} != {"names", "income", "expenses"}:
         raise ValueError("Ungültiges Haushaltsbudget.")
+    if type(data.get("swap_colors", False)) is not bool:
+        raise ValueError("Ungültige Farbzuordnung.")
     names, income, expenses = data["names"], data["income"], data["expenses"]
     if (not isinstance(names, list) or len(names) != 2 or not all(map(valid_text, names))
             or names[0].strip().casefold() == names[1].strip().casefold()):
@@ -47,7 +49,7 @@ def validate(data):
                 or type(row["payer"]) is not int or row["payer"] not in (0, 1)
                 or type(row["shared"]) is not bool
                 or type(row["months"]) is not int or row["months"] not in (1, 3, 6, 12)
-                or row["category"] not in ("other", "car", *HOUSEHOLD_CATEGORIES)):
+                or row["category"] not in ("car", *HOUSEHOLD_CATEGORIES)):
             raise ValueError("Bitte Bezeichnung, Betrag und Zuordnung der Kosten prüfen.")
 
 

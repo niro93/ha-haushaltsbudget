@@ -23,8 +23,18 @@ const path = require("node:path");
     page.setDefaultTimeout(4500);
     await page.setContent('<style>body{margin:0;height:100vh}</style><haushaltsbudget-panel></haushaltsbudget-panel>');
     await page.addScriptTag({path:path.resolve(__dirname,"../custom_components/haushaltsbudget/panel.js")});
-    await page.evaluate(()=>document.querySelector("haushaltsbudget-panel").hass={callWS:window.request});
+    const theme = dark => page.evaluate(darkMode=>{
+      const host = document.querySelector("haushaltsbudget-panel");
+      host.style.cssText = darkMode ? [
+        "--primary-background-color:#111518", "--card-background-color:#202427",
+        "--primary-text-color:#f1f3f5", "--secondary-text-color:#b9c3cf", "--divider-color:#3e464d"
+      ].join(";") : "";
+      host.hass={callWS:window.request,themes:{darkMode}};
+    },dark);
+    await theme(false);
     const el = s=>page.locator(s);
+    const tones = selector=>el(selector).evaluateAll(els=>els.map(e=>e.dataset.tone));
+    const [first="Alex",second="Sam"] = process.argv.slice(2);
     async function submit(){
       await el('button[type=submit]').click();
       await el("dialog").waitFor({state:"hidden"});
@@ -33,7 +43,7 @@ const path = require("node:path");
     assert.match(await el("#weighted").innerText(),/mindestens eine Einnahme/);
     assert.match(await el("#balanced .transfer").innerText(),/Kein Ausgleich/);
     await el("#people").click();
-    for(const [key,value] of Object.entries({name0:"Alex",name1:"Sam",net0:"3000",net1:"2000"}))
+    for(const [key,value] of Object.entries({name0:first,name1:second,net0:"3000",net1:"2000"}))
       await el('[name='+key+']').fill(value);
     await submit();
     await el("#add").click();
@@ -49,7 +59,8 @@ const path = require("node:path");
     await el("[name=amount]").fill("1200");
     await el("[name=category]").selectOption("home");
     await submit();
-    assert.match(await el("#equal .transfer").innerText(),/600,00.*\s+Sam an Alex/);
+    assert.match(await el("#equal .transfer").innerText(),/600,00/);
+    assert.equal(await el("#equal .transfer small").innerText(),second+" an "+first);
     assert.match(await el("#weighted .transfer").innerText(),/480,00/);
     assert.match(await el("#balanced .transfer").innerText(),/150,00/);
     await el("#extra").click();
@@ -66,8 +77,14 @@ const path = require("node:path");
     assert.match(await el("#balanced .transfer").innerText(),/275,00/);
     assert.match(await el(".before").innerText(),/1\.700,00/);
     assert.match(await el(".summary").last().innerText(),/3.950,00/);
+    assert.deepEqual(await tones("#weighted .remaining"),["blue","green"]);
+    assert.deepEqual(await tones("#equal .transfer .person"),["green","blue"]);
+    assert.deepEqual(await tones(".item"),["green","blue","blue"]);
+    assert.deepEqual(await tones(".before span"),["blue","green"]);
+    assert.deepEqual(await tones(".compare + section > table th[data-tone]"),["blue","green"]);
+    const sample = JSON.parse(JSON.stringify(data));
     for(const width of [980,375,320]){
-      await page.setViewportSize({width,height:width<500?1910:1590});
+      await page.setViewportSize({width,height:width<500?2040:1650});
       assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
       for (const [mode,amounts] of Object.entries({
         equal:["2.300,00","1.650,00"], weighted:["2.180,00","1.770,00"], balanced:["1.975,00","1.975,00"]
@@ -76,11 +93,33 @@ const path = require("node:path");
         assert.deepEqual((await values.allTextContents()).map(s=>s.split(/\s/)[0]),amounts);
         assert(await el("#"+mode+" .transfer").isVisible());
       }
-      if (process.env.PREVIEW && width!==320) {
-        await el("haushaltsbudget-panel").evaluate(e=>e.scrollTop=0);
-        await page.screenshot({path:path.join(process.env.PREVIEW,"budget"+width+".png")});
+      const colors=[];
+      for (const dark of [false,true]) {
+        await theme(dark);
+        const palette = await el("#equal .remaining strong").evaluateAll(els=>els.map(e=>getComputedStyle(e).color));
+        assert.notEqual(palette[0],palette[1]);
+        colors.push(palette);
       }
+      assert.notDeepEqual(colors[0],colors[1]);
+      await theme(false);
     }
+    const original = JSON.stringify(data);
+    await el("#people").click();
+    await el("#swap").click();
+    assert.deepEqual(await tones("dialog .fields"),["green","blue"]);
+    await el("#cancel").click();
+    assert.deepEqual(await tones("#equal .remaining"),["blue","green"]);
+    await el("#people").click();
+    await el("#swap").click();
+    await submit();
+    assert.deepEqual(data,{...JSON.parse(original),swap_colors:true});
+    assert.deepEqual(await tones(".item"),["blue","green","green"]);
+    assert.deepEqual(await tones("#weighted .remaining"),["green","blue"]);
+    assert.deepEqual(await tones("#equal .transfer .person"),["blue","green"]);
+    await el("#people").click();
+    await el("#swap").click();
+    await submit();
+    assert.deepEqual(data,JSON.parse(original));
     await el(".item:not(.extra)").first().click();
     assert.equal(await el("[name=months]").inputValue(),"12");
     await el("[name=amount]").fill("600");
@@ -99,7 +138,11 @@ const path = require("node:path");
     await el("#add").click();
     await el("[name=name]").fill("Windeln");
     await el("[name=amount]").fill("35");
+    await el("[name=payer]").selectOption("1");
+    assert.deepEqual(await tones("[name=payer]"),["green"]);
+    await el("[name=payer]").selectOption("0");
     await el("[name=category]").selectOption("food");
+    assert.equal(await el("[name=category]").getAttribute("data-category"),"food");
     assert.equal(await el("#familyHint").isVisible(),true);
     await submit();
     await el("#add").click();
@@ -122,9 +165,52 @@ const path = require("node:path");
     await el(".item").filter({hasText:"Miete"}).click();
     await el("[name=amount]").fill("600");
     await submit();
-    assert.match(await el("#equal .transfer").innerText(),/Sam an Alex/);
-    assert.match(await el("#balanced .transfer").innerText(),/177,50.*\s+Alex an Sam/);
+    assert.equal(await el("#equal .transfer small").innerText(),second+" an "+first);
+    assert.match(await el("#balanced .transfer").innerText(),/177,50/);
+    assert.equal(await el("#balanced .transfer small").innerText(),first+" an "+second);
+    assert.deepEqual(await tones("#balanced .transfer .person"),["blue","green"]);
+    await el(".item").filter({hasText:"Miete"}).click();
+    await el("[name=amount]").fill("600,01");
+    await submit();
+    assert.doesNotMatch(await el("main").innerText(),/Cent Unterschied|Bruchteile eines Cents/);
+    await el("#shares summary").click();
+    await el("#categories summary").click();
+    data=sample;
+    data.expenses.push(
+      {name:"Wocheneinkäufe",payer:1,shared:true,amount:40000,months:1,category:"food"},
+      {name:"Streaming",payer:0,shared:true,amount:12000,months:12,category:"subscription"},
+      {name:"Vereinsbeitrag",payer:1,shared:false,amount:4500,months:3,category:"other"}
+    );
+    await el("#refresh").click();
+    await el(".expense [data-category=other]").waitFor();
+    for (const width of [980,375,320]) {
+      await page.setViewportSize({width,height:2700});
+      for (const dark of [false,true]) {
+        await theme(dark);
+        assert.equal(await el("td").first().evaluate(e=>getComputedStyle(e).color),
+          await el("main").evaluate(e=>getComputedStyle(e).color));
+        const badges=await el(".expense .category").evaluateAll(els=>els.map(e=>({
+          color:getComputedStyle(e).color, text:e.innerText.trim(),
+          fits:e.scrollWidth<=e.clientWidth && e.offsetHeight<44
+        })));
+        assert.deepEqual(badges.map(b=>b.text),["Auto","Wohnung","Familienbedarf","Abo","Sonstiges"]);
+        assert.equal(new Set(badges.map(b=>b.color)).size,5);
+        assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
+        assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
+        if (process.env.PREVIEW && width!==320) {
+          const height=await el("haushaltsbudget-panel").evaluate(e=>{
+            e.scrollTop=0;
+            return Math.ceil(e.shadowRoot.querySelector("main section:last-child").getBoundingClientRect().bottom)+20;
+          });
+          await page.screenshot({path:path.join(process.env.PREVIEW,"budget"+width+(dark?"-dark":"")+".png"),
+            clip:{x:0,y:0,width,height}});
+          if (width===980) await el("main section:last-child").screenshot({
+            path:path.join(process.env.PREVIEW,"budget-kategorien"+(dark?"-dark":"")+".png")
+          });
+        }
+      }
+    }
     assert.deepEqual(errors,[]);
-    console.log("OK: Gehälter, Jahresbetrag, drei Modelle, Restbeträge, Breiten 980/375/320, Bearbeitung und Kategorien");
+    console.log("OK: Gehälter, drei Modelle, Restbeträge, Farbtausch, fünf Kategorien, Hell/Dunkel, Breiten 980/375/320");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});
