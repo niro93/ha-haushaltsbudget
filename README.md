@@ -17,17 +17,19 @@ Die erste Einrichtung startet mit zwei Platzhaltern, 0 € Einkommen und leeren 
 1. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle **Haushaltsbudget**.
 2. Öffne **Haushaltsbudget** in der Seitenleiste. Lade die Seite bei Bedarf neu. Die Oberfläche und die Daten sind für alle HA-Administratoren zugänglich.
 3. Trage unter **Namen und Gehälter** beide Namen ein. Für eine reine 50:50-Übersicht können beide Einkommen bei null bleiben.
-4. Lege unter **+ Posten** die Fixkosten an. Tippe später auf einen vorhandenen Posten, um ihn zu ändern oder zu löschen. Mit **Neu laden** siehst du Änderungen von anderen Geräten.
+4. Lege unter **Fixkosten pro Monat** mit **+ Posten** eine Ausgabe bei der Person an, die sie zahlt. Tippe später auf einen vorhandenen Posten, um ihn zu ändern oder zu löschen. Mit **Neu laden** siehst du Änderungen von anderen Geräten.
 
 Die erste Person ist blau markiert, die zweite grün. Unter **Namen und Gehälter → Farben tauschen** könnt ihr die Zuordnung umkehren. Nach dem Speichern gilt sie auf allen Geräten. Bei einer Ausgabe kennzeichnet die Farbe, wer zahlt, bei einer Einnahme, wer sie erhält.
 
 ## Weitere Einnahmen
 
-Über **+ Einnahme** erfasst ihr etwa Kindergeld mit eigenem Betrag, Intervall und Empfänger. Tragt es nicht zusätzlich beim Nettogehalt ein. Der monatliche Anteil erhöht immer das verfügbare Einkommen dieser Person und das Gesamtbudget.
+Die erste Kachel **Nettoeinkommen gesamt** zeigt beide Nettogehälter plus alle weiteren Einnahmen pro Monat. Über **+ Einnahme** erfasst ihr etwa Kindergeld mit eigenem Betrag, Intervall und Empfänger. Tragt es nicht zusätzlich beim Nettogehalt ein. Der monatliche Anteil erhöht immer das verfügbare Einkommen dieser Person und das Gesamtbudget.
 
 Das Häkchen **Bei der Aufteilung nach Einkommen berücksichtigen** ist anfangs gesetzt. Entfernt es bei Einnahmen, die den Verteilungsschlüssel nicht verändern sollen. Bei 50:50 haben Einnahmen keinen Einfluss auf die Verteilung.
 
 ## Monatliche Kosten
+
+Auf breiten Bildschirmen steht die erste Person links und die zweite rechts. Auf schmalen Bildschirmen erscheinen die Listen untereinander. Die Monatssumme jeder Liste zeigt, was die Person vor dem Ausgleich zahlt. Gemeinsame Fixkosten erscheinen einmal bei der zahlenden Person. Änderst du **Wer zahlt?**, wechselt der Posten nach dem Speichern die Liste.
 
 Eine Autoversicherung von 1.200 € pro Jahr erfasst du einmal mit dem Betrag `1200,00` und dem Intervall **Jährlich**. Die Ansicht zeigt 100 € pro Monat. Bei **Persönlich** trägt die angegebene Person die Kosten allein. Bei **Gemeinsam** geht der Monatswert in die Aufteilung ein.
 

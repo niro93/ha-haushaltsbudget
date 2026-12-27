@@ -53,7 +53,12 @@ const styles = `
   button.primary{background:var(--accent);color:var(--text-primary-color,#fff);border-color:transparent}
   button:disabled{opacity:.55;cursor:wait}button.icon{padding:7px;border:0}
   section,.summary{padding:20px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
-  section{margin-top:16px}.summaries{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  section{margin-top:16px}#view{container-type:inline-size}
+  .summaries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .summary{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:16px}
+  @container (max-width:815px){
+    .summaries{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  }
   .summary:last-child{background:linear-gradient(110deg,var(--blue-bg),var(--green-bg))}
   .summary strong{font-size:clamp(20px,3vw,30px);display:block;font-weight:550}
   .summary,td,strong,output{font-variant-numeric:tabular-nums}
@@ -99,8 +104,26 @@ const styles = `
   .item>span:first-child::before{content:"";position:absolute;inset:2px auto 2px 0;
     width:4px;border-radius:4px;background:var(--dot)}
   .item>span:last-child{text-align:center}.item .original{text-align:right}
-  .items{container-type:inline-size}
-  .item.expense{grid-template-columns:minmax(0,1.45fr) 155px minmax(110px,1fr) minmax(110px,auto) 18px}
+  .payer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
+    gap:22px;margin-top:16px}
+  .payer{min-width:0;container-type:inline-size}
+  .payer-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+    background:var(--tint);color:var(--ink);border-radius:12px;padding:12px 14px;gap:8px}
+  .payer-head h3{margin:0 0 2px;font-size:15px;font-weight:550}
+  .payer-head strong{font-size:21px;font-weight:600}
+  .payer-head button{background:var(--paper);border-color:transparent;font-weight:550;
+    color:var(--ink);font-size:14px;padding:6px 12px}
+  .payer-head button:hover{border-color:var(--dot)}
+  .payer .empty{color:var(--dim);padding:16px 4px}
+  .item.expense{grid-template-columns:minmax(0,1fr) auto 14px;gap:7px 8px;padding:15px 3px}
+  .expense>span:first-child{padding-left:0;font-weight:500}
+  .expense>span:first-child::before{display:none}
+  .expense strong{grid-row:1;grid-column:2;font-weight:600}
+  .expense .expense-meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;grid-column:1;grid-row:2}
+  .expense-meta small{font-size:12px}
+  .item.expense .original{grid-column:2;grid-row:2;text-align:right;font-size:13px;color:var(--dim);padding:0}
+  .item.expense .original small{display:block;font-size:12px;margin:0}
+  .expense>span:last-child{grid-row:1/3;grid-column:3;color:var(--dim);font-size:19px}
   [data-category=home]{--cat-ink:#6536a8;--cat-bg:#f0eaff}
   [data-category=car]{--cat-ink:#934200;--cat-bg:#ffefd9}
   [data-category=food]{--cat-ink:#a3275b;--cat-bg:#fce7f1}
@@ -116,13 +139,12 @@ const styles = `
   .category{display:inline-flex;align-items:center;justify-self:start;gap:6px;border-radius:8px;
     background:var(--cat-bg);color:var(--cat-ink);padding:5px 9px;font-size:13px;font-weight:550}
   .category svg{width:16px;height:16px;flex-shrink:0}
-  @container (max-width:660px){
-    .item.expense{grid-template-columns:minmax(0,1fr) auto 14px;gap:6px}
-    .expense .category{grid-column:1;grid-row:2;margin-left:12px;padding:4px 7px;font-size:12px;gap:4px}
-    .expense .category svg{width:14px;height:14px}
-    .item.expense .original{grid-column:2;grid-row:2;text-align:right;font-size:13px;color:var(--dim);padding:0}
-    .item.expense .original small{display:block;font-size:12px;margin:0}
-    .expense strong{grid-row:1;grid-column:2}.expense>span:last-child{grid-row:1;grid-column:3}
+  .expense .category{padding:4px 7px;font-size:12px;gap:4px}
+  .expense .category svg{width:14px;height:14px}
+  @container (max-width:350px){
+    .payer-head{padding:10px}.payer-head strong{font-size:18px}
+    .item.expense{gap:7px 5px}
+    .expense .expense-meta{gap:4px}
   }
   details{margin-top:12px}summary{cursor:pointer;min-height:35px;padding-top:6px}
   details .row{padding:7px 0}details .row>div{flex:1;min-width:130px}
@@ -143,12 +165,12 @@ const styles = `
   [role=alert]:not(:empty){padding:12px 0}.empty{padding:20px 0 6px}
   @media(max-width:620px){
     main{padding:12px 10px 48px}section,.summary{padding:13px}
-    .summaries{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .summary:last-child{grid-column:span 2}.summary strong{font-size:clamp(16px,4.7vw,22px)}
+    .summary strong{font-size:clamp(16px,4.7vw,22px)}
+    .summary span{font-size:13px}
     .item{grid-template-columns:minmax(0,1fr) auto 16px;gap:4px 7px}
     .item .original{grid-row:2;grid-column:1/3;text-align:left;font-size:13px;color:var(--dim);padding-left:13px}
     .item .original small{display:inline;margin-left:6px}.item strong{grid-column:2;grid-row:1}
-    .item>span:last-child{grid-column:3;grid-row:1}td,th{font-size:13px;padding:9px 0 9px 4px}
+    .extra>span:last-child{grid-column:3;grid-row:1}td,th{font-size:13px;padding:9px 0 9px 4px}
     header{padding:6px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
     .fields{grid-template-columns:1fr}dialog{padding:16px}
   }
@@ -231,8 +253,24 @@ class BudgetPanel extends HTMLElement {
     };
     const infoOpen = this.$("#categories")?.open;
     const sharesOpen = this.$("#shares")?.open;
+    const expensesByPayer = [[], []];
+    d.expenses.forEach((x,i) => {
+      expensesByPayer[x.payer].push(`
+        <button class="item expense" data-index="${i}" data-tone="${color(x.payer)}">
+          <span>${esc(x.name)}</span>
+          <strong>${euro(r.monthly[i])}</strong>
+          <span class="expense-meta">${badge(x.category)}<small>${x.shared?"Gemeinsam":"Persönlich"}</small></span>
+          <span class="original">${x.months===1 ? periods[1] : `${euro(x.amount)}<small>${periods[x.months]}</small>`}</span>
+          <span aria-hidden="true">›</span>
+        </button>`);
+    });
     this.$("#view").innerHTML = `
-      <div class="summaries">${summary("Fixkosten im Monat",r.cost)}${summary("Davon gemeinsam",r.shared)}${r.income ? summary("Frei verfügbar",r.free) : summary("Davon persönlich",r.cost-r.shared)}</div>
+      <div class="summaries">
+        ${summary("Nettoeinkommen gesamt",r.income)}
+        ${summary("Fixkosten im Monat",r.cost)}
+        ${summary("Gemeinsame Fixkosten",r.shared)}
+        ${r.income ? summary("Frei verfügbar",r.free) : summary("Persönliche Fixkosten",r.cost-r.shared)}
+      </div>
       <section class="compare" aria-live="polite">
         <h2>Monatlicher Ausgleich</h2>
         <div class="columns"><span>Aufteilung</span><span>Überweisung</span>
@@ -281,24 +319,28 @@ class BudgetPanel extends HTMLElement {
           </button>`).join("")}</div>` : ""}
       </section>
       <section>
-        <div class="row"><h2>Fixkosten</h2><button class="primary" id="add">+ Posten</button></div>
-        <div class="items">${d.expenses.map((x,i)=>`
-          <button class="item expense" data-index="${i}" data-tone="${color(x.payer)}">
-            <span>${esc(x.name)}<small>${person(x.payer)} zahlt · ${x.shared?"Gemeinsam":"Persönlich"}</small></span>
-            ${badge(x.category)}
-            <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
-            <strong>${euro(r.monthly[i])}<small>pro Monat</small></strong><span>›</span>
-          </button>`).join("") || '<p class="empty">Noch keine Kosten eingetragen.</p>'}</div>
+        <h2>Fixkosten pro Monat</h2>
+        <div class="payer-grid">${names.map((name,i)=>`
+          <article class="payer" data-tone="${color(i)}" aria-labelledby="payer-${i}">
+            <div class="payer-head">
+              <div><h3 class="marked" id="payer-${i}">${name} zahlt</h3>
+                <strong>${euro(r.billed[i])}</strong></div>
+              <button class="add-expense" data-payer="${i}" aria-label="Posten für ${name} hinzufügen">+ Posten</button>
+            </div>
+            ${expensesByPayer[i].join("") || '<p class="empty">Noch keine Fixkosten eingetragen.</p>'}
+          </article>`).join("")}</div>
       </section>`;
     this.$("#people").onclick = () => this.edit("people");
-    this.$("#add").onclick = () => this.edit("expense");
+    this.shadowRoot.querySelectorAll(".add-expense").forEach(button => {
+      button.onclick = () => this.edit("expense", undefined, Number(button.dataset.payer));
+    });
     this.$("#extra").onclick = () => this.edit("extra");
     this.shadowRoot.querySelectorAll(".item").forEach(button => {
       button.onclick = () => this.edit(button.classList.contains("extra")?"extra":"expense", Number(button.dataset.index));
     });
   }
 
-  edit(kind, index) {
+  edit(kind, index, payer=0) {
     const d = this.state.data;
     const dialog = this.$("dialog");
     const people = kind === "people";
@@ -307,7 +349,7 @@ class BudgetPanel extends HTMLElement {
     const key = extra ? "extras" : "expenses";
     const items = d[key] || [];
     const editing = index !== undefined;
-    const x = items[index] || {name:"", months:1, payer:0, shared:true, category:"other",recipient:0,include:true};
+    const x = items[index] || {name:"", months:1, payer, shared:true, category:"other",recipient:0,include:true};
     const text = (key,label,value,money=false) => `<label>${label}
       <input required name="${key}" maxlength="${money?10:80}" ${money?'inputmode="decimal" placeholder="0,00"':""}
         value="${esc(value)}"></label>`;

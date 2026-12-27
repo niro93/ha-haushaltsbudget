@@ -33,6 +33,7 @@ const path = require("node:path");
     },dark);
     await theme(false);
     const el = s=>page.locator(s);
+    const addExpense = payer => el('.add-expense[data-payer="'+payer+'"]').click();
     const tones = selector=>el(selector).evaluateAll(els=>els.map(e=>e.dataset.tone));
     const [first="Alex",second="Sam"] = process.argv.slice(2);
     async function submit(){
@@ -46,7 +47,8 @@ const path = require("node:path");
     for(const [key,value] of Object.entries({name0:first,name1:second,net0:"3000",net1:"2000"}))
       await el('[name='+key+']').fill(value);
     await submit();
-    await el("#add").click();
+    assert.equal(await el(".payer .empty").count(),2);
+    await addExpense(0);
     await el("[name=name]").fill("Autoversicherung");
     await el("[name=amount]").fill("1200,00");
     await el("[name=months]").selectOption("12");
@@ -54,7 +56,7 @@ const path = require("node:path");
     await el("[name=category]").selectOption("car");
     assert.match(await el("output").innerText(),/100,00/);
     await submit();
-    await el("#add").click();
+    await addExpense(0);
     await el("[name=name]").fill("Miete");
     await el("[name=amount]").fill("1200");
     await el("[name=category]").selectOption("home");
@@ -62,6 +64,7 @@ const path = require("node:path");
     assert.match(await el("#equal .transfer").innerText(),/600,00/);
     assert.equal(await el("#equal .transfer small").innerText(),second+" an "+first);
     assert.match(await el("#weighted .transfer").innerText(),/480,00/);
+    assert.match(await el(".summary").first().innerText(),/5\.000,00/);
     assert.match(await el("#balanced .transfer").innerText(),/150,00/);
     await el("#extra").click();
     await el("[name=name]").fill("Kindergeld");
@@ -77,6 +80,7 @@ const path = require("node:path");
     assert.match(await el("#balanced .transfer").innerText(),/275,00/);
     assert.match(await el(".before").innerText(),/1\.700,00/);
     assert.match(await el(".summary").last().innerText(),/3.950,00/);
+    assert.match(await el(".summary").first().innerText(),/Nettoeinkommen gesamt\s+5\.250,00/);
     assert.deepEqual(await tones("#weighted .remaining"),["blue","green"]);
     assert.deepEqual(await tones("#equal .transfer .person"),["green","blue"]);
     assert.deepEqual(await tones(".item"),["green","blue","blue"]);
@@ -141,17 +145,17 @@ const path = require("node:path");
     await el("#delete").click();
     await el("dialog").waitFor({state:"hidden"});
     assert.equal(await el(".extra").count(),0);
-    await el("#add").click();
+    await addExpense(1);
+    assert.equal(await el("[name=payer]").inputValue(),"1");
     await el("[name=name]").fill("Windeln");
     await el("[name=amount]").fill("35");
-    await el("[name=payer]").selectOption("1");
     assert.deepEqual(await tones("[name=payer]"),["green"]);
     await el("[name=payer]").selectOption("0");
     await el("[name=category]").selectOption("food");
     assert.equal(await el("[name=category]").getAttribute("data-category"),"food");
     assert.equal(await el("#familyHint").isVisible(),true);
     await submit();
-    await el("#add").click();
+    await addExpense(0);
     await el("[name=name]").fill("Streaming");
     await el("[name=amount]").fill("120");
     await el("[name=months]").selectOption("12");
@@ -190,8 +194,13 @@ const path = require("node:path");
     );
     await el("#refresh").click();
     await el(".expense [data-category=other]").waitFor();
-    for (const width of [980,375,320]) {
+    assert.deepEqual(await tones(".payer"),["blue","green"]);
+    assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.310,00 €","422,50 €"]);
+    assert.deepEqual(await el(".expense").evaluateAll(els=>els.map(e=>e.dataset.index)),["0","1","3","2","4","5"]);
+    for (const width of [980,768,375,320]) {
       await page.setViewportSize({width,height:2700});
+      const [a,b] = await el(".payer").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
+      assert(width>=768 ? a.right<=b.left && a.top===b.top : a.bottom<=b.top && a.left===b.left);
       for (const dark of [false,true]) {
         await theme(dark);
         assert.equal(await el("td").first().evaluate(e=>getComputedStyle(e).color),
@@ -200,11 +209,11 @@ const path = require("node:path");
           color:getComputedStyle(e).color, text:e.innerText.trim(),
           fits:e.scrollWidth<=e.clientWidth && e.offsetHeight<44
         })));
-        assert.deepEqual(badges.map(b=>b.text),["Auto","Wohnung","Familienbedarf","Abo","Versicherung","Sonstiges"]);
+        assert.deepEqual(badges.map(b=>b.text),["Auto","Wohnung","Abo","Familienbedarf","Versicherung","Sonstiges"]);
         assert.equal(new Set(badges.map(b=>b.color)).size,6);
         assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
         assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
-        if (process.env.PREVIEW && width!==320) {
+        if (process.env.PREVIEW && [375,980].includes(width)) {
           const height=await el("haushaltsbudget-panel").evaluate(e=>{
             e.scrollTop=0;
             return Math.ceil(e.shadowRoot.querySelector("main section:last-child").getBoundingClientRect().bottom)+20;
@@ -217,7 +226,14 @@ const path = require("node:path");
         }
       }
     }
+    await el(".expense").filter({hasText:"Streaming"}).click();
+    assert.equal(await el("[name=name]").inputValue(),"Streaming");
+    await el("[name=payer]").selectOption("1");
+    await submit();
+    assert.equal(await el(".payer").last().locator(".expense").filter({hasText:"Streaming"}).count(),1);
+    assert.equal(await el(".expense").count(),6);
+    assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.300,00 €","432,50 €"]);
     assert.deepEqual(errors,[]);
-    console.log("OK: Gehälter, drei Modelle, Restbeträge, Farbtausch, sechs Kategorien, Hell/Dunkel, Breiten 980/375/320");
+    console.log("OK: Fixkosten je Person, Wechsel der zahlenden Person, sechs Kategorien, Hell/Dunkel, Breiten 980/768/375/320");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});
