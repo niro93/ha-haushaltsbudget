@@ -22,6 +22,10 @@ const badge = (key, label=categories[key]) => `<span class="category" data-categ
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${categoryIcons[key]}"/></svg>${label}</span>`;
 const expenseOrder = new Intl.Collator("de-DE", {sensitivity:"base", numeric:true});
+const compareCategories = (a,b) => expenseOrder.compare(categories[a],categories[b]);
+const categoryOptions = Object.fromEntries(
+  Object.entries(categories).sort(([a],[b]) => compareCategories(a,b))
+);
 const tone = (index, swapped) => index === (swapped ? 1 : 0) ? "blue" : "green";
 const esc = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")
   .replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -315,7 +319,7 @@ class BudgetPanel extends HTMLElement {
     });
     const expenseGroup = (entries,title,total) => {
       entries.sort(({item:a},{item:b}) =>
-        expenseOrder.compare(categories[a.category],categories[b.category]) ||
+        compareCategories(a.category,b.category) ||
         expenseOrder.compare(a.name,b.name));
       return `<div class="expense-group">
         <h4>${title}<strong>${euro(total)}</strong></h4>
@@ -433,7 +437,7 @@ class BudgetPanel extends HTMLElement {
         <small>Bei „Gleich viel übrig“ und im verfügbaren Budget zählt die Einnahme immer.</small>` : `
         <div class="fields">${select("payer","Wer zahlt?",d.names,x.payer)}
         ${select("shared","Kostenart",{yes:"Gemeinsam",no:"Persönlich"},x.shared?"yes":"no")}</div>
-        ${select("category","Kategorie",categories,x.category)}`;
+        ${select("category","Kategorie",categoryOptions,x.category)}`;
     dialog.innerHTML = `<form autocomplete="off">
       <h2 id="heading">${heading}</h2>
       ${people ? d.names.map((name,i)=>`<div class="fields" data-tone="${tone(i,swapped)}">
