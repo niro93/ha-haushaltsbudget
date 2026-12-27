@@ -40,9 +40,28 @@ const styles = `
   td,th{text-align:right;padding:9px 0 9px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
   th{font-weight:500;color:var(--dim)}td:first-child,th:first-child{text-align:left;padding-left:0;width:40%}
   td:not(:first-child),th:not(:first-child){width:30%}
-  .transfer{margin-top:15px;padding:14px;background:color-mix(in srgb,var(--accent) 8%,var(--paper));border-radius:12px}
-  .tabs{display:flex;flex-wrap:wrap;gap:5px}
-  button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--paper));font-weight:550}
+  .compare{container-type:inline-size}
+  .model,.columns,.before{display:grid;grid-template-columns:1.35fr 1.15fr 1fr 1fr;gap:12px;align-items:center}
+  .model{padding:14px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .columns{padding:14px 0 8px;color:var(--dim);font-size:14px}
+  .model>*{min-width:0}.model h3{margin:0;font-size:16px;font-weight:550}
+  .remaining,.columns span:nth-last-child(-n+2){text-align:right}
+  .remaining strong{font-size:17px;font-weight:550}
+  .remaining small{display:none}.negative{color:var(--error-color,#b22222)}
+  .unavailable{grid-column:2/-1;color:var(--dim)}
+  .before{padding:12px 0;background:color-mix(in srgb,var(--accent) 7%,var(--paper));border-radius:10px}
+  .before>strong{grid-column:span 2;padding-left:12px}.before span{text-align:right}
+  .before span:last-child{padding-right:12px}
+  @container (max-width:660px){
+    .columns{display:none}
+    .model,.before{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+    .before{font-size:14px}.before span{padding-left:12px;text-align:left}
+    .before span:last-child{text-align:right;padding-left:0}.before span strong{display:block}
+    .model:first-of-type{margin-top:12px}
+    .model h3,.remaining strong{font-size:15px}.model small{font-size:13px}
+    .remaining small{display:block}.remaining:nth-child(3){text-align:left}
+    .transfer{text-align:right}.unavailable{grid-column:1/-1}
+  }
   .item{width:100%;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto 18px;
     align-items:center;text-align:left;gap:12px;overflow-wrap:anywhere;
     padding:13px 0;border:0;border-bottom:1px solid var(--line);border-radius:0}
@@ -77,7 +96,6 @@ class BudgetPanel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({mode:"open"});
-    this.mode = "equal";
     this.shadowRoot.innerHTML = `<style>${styles}</style>
       <header><button class="icon" id="menu" aria-label="Menü öffnen">☰</button>
       <h1>Haushaltsbudget</h1><button id="refresh">Neu laden</button></header>
@@ -125,36 +143,57 @@ class BudgetPanel extends HTMLElement {
   render() {
     const {data:d, result:r} = this.state;
     const names = d.names.map(esc);
-    const weighted = this.mode === "weighted";
-    const split = r[this.mode];
     const summary = (label, amount) => `<div class="summary"><span>${label}</span><strong>${euro(amount)}</strong></div>`;
     const row = (label, amounts) => `<tr><td>${label}</td>${amounts.map(n=>`<td>${euro(n)}</td>`).join("")}</tr>`;
     const head = `<thead><tr><th>Monatlich</th><th>${names[0]}</th><th>${names[1]}</th></tr></thead>`;
     const extras = d.extras || [];
     const baseTotal = r.basis[0] + r.basis[1];
     const percent = r.basis.map(v => (100*v/(baseTotal || 1)).toLocaleString("de-DE",{maximumFractionDigits:2})+" %");
-    const t = split?.transfer;
-    const infoOpen = this.$("details")?.open;
+    const model = (key,title,description) => {
+      const split = r[key];
+      if (!split) return `<article class="model" id="${key}"><h3>${title}</h3>
+        <p class="unavailable">Für diesen Vergleich muss mindestens eine Einnahme für die Aufteilung zählen.</p></article>`;
+      const t = split.transfer;
+      const direction = t ? `${names[t>0?1:0]} an ${names[t>0?0:1]}` : "Kein Ausgleich";
+      return `<article class="model" id="${key}">
+        <div><h3>${title}</h3><small>${description}</small></div>
+        <div class="transfer"><strong>${euro(Math.abs(t))}</strong><small>${direction}</small></div>
+        ${split.free.map((n,i)=>`<div class="remaining"><small>Übrig für ${names[i]}</small>
+          <strong class="${n<0?"negative":""}">${euro(n)}</strong></div>`).join("")}
+      </article>`;
+    };
+    const infoOpen = this.$("#categories")?.open;
+    const sharesOpen = this.$("#shares")?.open;
     this.$("#view").innerHTML = `
       <div class="summaries">${summary("Fixkosten im Monat",r.cost)}${summary("Davon gemeinsam",r.shared)}${r.income ? summary("Frei verfügbar",r.free) : summary("Davon persönlich",r.cost-r.shared)}</div>
+      <section class="compare" aria-live="polite">
+        <h2>Monatlicher Ausgleich</h2>
+        <div class="columns"><span>Aufteilung</span><span>Überweisung</span>
+          <span>Übrig für ${names[0]}</span><span>Übrig für ${names[1]}</span></div>
+        ${model("equal","50:50","Gemeinsame Kosten je zur Hälfte")}
+        ${model("weighted","Nach Einkommen",`${names[0]} ${percent[0]} · ${names[1]} ${percent[1]}`)}
+        ${model("balanced","Gleich viel übrig","Alle Einnahmen und Fixkosten")}
+        ${r.balanced.free[0] !== r.balanced.free[1] ? '<small>Bei „Gleich viel übrig“ bleibt ein Cent Unterschied.</small>' : ""}
+        <div class="before"><strong>Vor der Überweisung</strong>
+          ${names.map((name,i)=>`<span>${name} <strong>${euro(r.before[i])}</strong></span>`).join("")}
+        </div>
+      </section>
       <section>
-        <div class="row"><h2>Wer zahlt was?</h2><div class="tabs">
-          <button id="equal" aria-pressed="${!weighted}">50:50</button>
-          <button id="weighted" aria-pressed="${weighted}">Nach Einkommen</button>
-        </div></div>
-        <table>${head}<tbody>${row("Persönliche Fixkosten",r.personal)}
+        <h2>Wer zahlt was?</h2>
+        <table>${head}<tbody>${row("Einnahmen gesamt",r.earnings)}
+          ${extras.some(x=>!x.include) ? row("Für die Quote berücksichtigt",r.basis) : ""}
+          ${row("Persönliche Fixkosten",r.personal)}
           ${row("Gemeinsame Fixkosten",r.paid)}
           ${row("<strong>Zahlt insgesamt</strong>",r.billed)}
-          ${weighted && extras.some(x=>!x.include) ? row("Für Aufteilung berücksichtigt",r.basis) : ""}
-          ${split ? `<tr><td>Anteil an ${euro(r.shared)}</td><td>${weighted?percent[0]:"50 %"}</td><td>${weighted?percent[1]:"50 %"}</td></tr>
-          ${row("Eigener Kostenanteil",split.cost)}
-          ` : ""}
-          ${r.income ? row("Einnahmen gesamt",r.earnings) : ""}
-          ${r.income && split ? row("<strong>Verfügbar</strong>",split.free) : ""}
         </tbody></table>
-        <div class="row transfer" aria-live="polite">${!split ? "Für diese Aufteilung muss mindestens ein Einkommen berücksichtigt werden."
-          : !t ? "Niemand schuldet dem anderen etwas." : `<span>${names[t>0?1:0]} würde ${names[t>0?0:1]} monatlich <strong>${euro(Math.abs(t))}</strong> schulden.</span>`}</div>
-        <details ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
+        <details id="shares" ${sharesOpen?"open":""}><summary>Kosten nach dem Ausgleich</summary>
+          <table>${head}<tbody>${row("50:50",r.equal.cost)}
+            ${r.weighted ? row("Nach Einkommen",r.weighted.cost) : ""}
+            ${row("Gleich viel übrig",r.balanced.cost)}
+          </tbody></table>
+          <small>Ein negativer Betrag bedeutet, dass die Person mehr erhält, als sie an Fixkosten zahlt.</small>
+        </details>
+        <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
           <table>${head}<tbody>${row("Auto",r.car)}</tbody></table>
           <div class="row"><span>Wohnung</span><strong>${euro(r.home)}</strong></div>
           <div class="row"><span>Familienbedarf<small>${esc(familyHint)}</small></span><strong>${euro(r.food)}</strong></div>
@@ -168,7 +207,7 @@ class BudgetPanel extends HTMLElement {
         ${extras.length ? `<table>${head}<tbody>${row("Nettogehalt",d.income)}</tbody></table>
         <div class="items">${extras.map((x,i)=>`
           <button class="item extra" data-index="${i}">
-            <span>${esc(x.name)}<small>${names[x.recipient]} · ${x.include?"Zählt für die Aufteilung":"Nur im Budget"}</small></span>
+            <span>${esc(x.name)}<small>${names[x.recipient]} · ${x.include?"Zählt für die Einkommensquote":"Ohne Einfluss auf die Einkommensquote"}</small></span>
             <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
             <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span>›</span>
           </button>`).join("")}</div>` : ""}
@@ -183,13 +222,6 @@ class BudgetPanel extends HTMLElement {
           </button>`).join("") || '<p class="empty">Noch keine Kosten eingetragen.</p>'}</div>
         <div class="note">Die Gesamtsumme berücksichtigt auch Bruchteile eines Cents.</div>
       </section>`;
-    for (const mode of ["equal","weighted"]) {
-      this.$("#"+mode).onclick = () => {
-        this.mode = mode;
-        this.render();
-        this.$("#"+mode).focus({preventScroll:true});
-      };
-    }
     this.$("#people").onclick = () => this.edit("people");
     this.$("#add").onclick = () => this.edit("expense");
     this.$("#extra").onclick = () => this.edit("extra");
@@ -220,7 +252,7 @@ class BudgetPanel extends HTMLElement {
         ${select("recipient","Wer erhält das Geld?",d.names,x.recipient)}
         <label class="check"><input type="checkbox" name="include" ${x.include?"checked":""}>
           Bei der Aufteilung nach Einkommen berücksichtigen</label>
-        <small>Die Einnahme zählt immer zum verfügbaren Budget.</small>` : `
+        <small>Bei „Gleich viel übrig“ und im verfügbaren Budget zählt die Einnahme immer.</small>` : `
         <div class="fields">${select("payer","Wer zahlt?",d.names,x.payer)}
         ${select("shared","Kostenart",{yes:"Gemeinsam",no:"Persönlich"},x.shared?"yes":"no")}</div>
         ${select("category","Kategorie",categories,x.category)}

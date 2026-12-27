@@ -69,8 +69,11 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(r["earnings"],[300000,225000])
         self.assertEqual(r["weighted"]["transfer"],48000)
         self.assertEqual(r["weighted"]["free"],[228000,177000])
+        self.assertEqual(r["balanced"]["free"], [202500, 202500])
+        self.assertEqual(r["balanced"]["transfer"], 22500)
         benefit["include"] = True
         r = calculate(self.data)
+        self.assertEqual(r["balanced"]["transfer"], 22500)
         self.assertEqual(r["weighted"]["transfer"],51429)
         self.assertEqual(r["equal"]["transfer"],60000)
         self.assertEqual(r["free"],405000)
@@ -103,6 +106,9 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(r["equal"]["transfer"],45000)
         self.assertEqual(r["weighted"]["transfer"],30000)
         self.assertEqual(r["weighted"]["free"],[145000,95000])
+        self.assertEqual(r["before"], [115000, 125000])
+        self.assertEqual(r["balanced"]["transfer"], 5000)
+        self.assertEqual(r["balanced"]["free"], [120000, 120000])
         self.assertEqual((r["car"],r["food"],r["home"]),([65000,0],45000,120000))
 
     def test_family_and_subscription_totals(self):
@@ -127,6 +133,33 @@ class BudgetTest(unittest.TestCase):
         self.data["expenses"] = [expense(70000), expense(80000, payer=1)]
         self.assertEqual(calculate(self.data)["weighted"]["transfer"],-20000)
 
+    def test_equal_remainder_can_reverse_direction(self):
+        self.data["expenses"] = [expense(60000)]
+        r = calculate(self.data)
+        self.assertEqual(r["equal"]["transfer"], 30000)
+        self.assertEqual(r["weighted"]["transfer"], 24000)
+        self.assertEqual(r["balanced"]["transfer"], -20000)
+        self.assertEqual(r["balanced"]["free"], [220000, 220000])
+
+    def test_balance_without_shared_bills(self):
+        self.data["expenses"] = [expense(100000, shared=False)]
+        self.assertEqual(calculate(self.data)["balanced"]["transfer"], 0)
+        self.data["expenses"] = []
+        self.assertEqual(calculate(self.data)["balanced"]["transfer"], -50000)
+
+    def test_balance_odd_cents_and_deficit(self):
+        for income, due, remaining in [
+            ([10001, 0], -5000, [5001, 5000]),
+            ([0, 10001], 5000, [5000, 5001]),
+            ([2, 1], 0, [2, 1]),
+        ]:
+            r = calculate(dict(self.data, income=income))
+            self.assertEqual(r["balanced"]["free"], remaining)
+            self.assertEqual(r["balanced"]["transfer"], due)
+        r = calculate(dict(empty_budget(), expenses=[expense(301, shared=False)]))
+        self.assertEqual(r["balanced"]["free"], [-151, -150])
+        self.assertEqual(r["balanced"]["transfer"], 150)
+
     def test_zero_and_overdrawn(self):
         d = empty_budget()
         d["expenses"] = [expense(100)]
@@ -140,9 +173,12 @@ class BudgetTest(unittest.TestCase):
         for i in range(1,100):
             self.data["expenses"] = [expense(i,12),expense(777,3,1),expense(i,6,1,False)]
             r = calculate(self.data)
-            for mode in ("equal","weighted"):
+            self.assertLessEqual(abs(r["balanced"]["free"][0]-r["balanced"]["free"][1]), 1)
+            for mode in ("equal","weighted","balanced"):
                 self.assertEqual(sum(r[mode]["cost"]),r["cost"])
                 self.assertEqual(sum(r[mode]["free"]),r["free"])
+                self.assertEqual(r["before"][0] + r[mode]["transfer"], r[mode]["free"][0])
+                self.assertEqual(r["before"][1] - r[mode]["transfer"], r[mode]["free"][1])
 
     def test_storage(self):
         with tempfile.TemporaryDirectory() as folder:

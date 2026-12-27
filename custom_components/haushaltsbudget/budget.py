@@ -93,13 +93,22 @@ def calculate(data):
     second_billed = cents(personal[1] + paid[1])
     billed = [cost - second_billed, second_billed]
 
-    def split(ratio):
-        # Positiver Ausgleich: Person 2 zahlt an Person 1.
-        due = shared * ratio - paid[1]
-        transfer = cents(abs(due)) * (1 if due >= 0 else -1)
+    before = [salary[i] - billed[i] for i in range(2)]
+
+    def after_transfer(transfer):
+        # Positiver Betrag: Person 2 zahlt an Person 1.
         first, second = billed[0] - transfer, billed[1] + transfer
         return {"transfer": transfer, "cost": [first, second],
-                "free": [salary[0] - first, salary[1] - second]}
+                "free": [before[0] + transfer, before[1] - transfer]}
+
+    def split(ratio):
+        due = shared * ratio - paid[1]
+        return after_transfer(cents(abs(due)) * (1 if due >= 0 else -1))
+
+    # Alle Einnahmen und alle Fixkosten einbeziehen. Ein unteilbarer Cent
+    # bleibt bei der Person, die vor dem Ausgleich mehr übrig hatte.
+    difference = before[1] - before[0]
+    balance = (abs(difference) // 2) * (1 if difference >= 0 else -1)
 
     return {
         "extra_monthly": extra_monthly, "earnings": salary, "basis": basis,
@@ -107,7 +116,8 @@ def calculate(data):
         "billed": billed, "paid": list(map(cents, paid)), "personal": list(map(cents, personal)),
         "car": list(map(cents, car)),
         **{key: cents(amount) for key, amount in groups.items()},
-        "cost": cost, "free": total - cost,
+        "cost": cost, "free": total - cost, "before": before,
         "equal": split(Fraction(1, 2)),
         "weighted": split(Fraction(basis[1], basis_total)) if basis_total else None,
+        "balanced": after_transfer(balance),
     }

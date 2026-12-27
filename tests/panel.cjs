@@ -29,6 +29,9 @@ const path = require("node:path");
       await el('button[type=submit]').click();
       await el("dialog").waitFor({state:"hidden"});
     }
+    await el("#people").waitFor();
+    assert.match(await el("#weighted").innerText(),/mindestens eine Einnahme/);
+    assert.match(await el("#balanced .transfer").innerText(),/Kein Ausgleich/);
     await el("#people").click();
     for(const [key,value] of Object.entries({name0:"Alex",name1:"Sam",net0:"3000",net1:"2000"}))
       await el('[name='+key+']').fill(value);
@@ -46,24 +49,37 @@ const path = require("node:path");
     await el("[name=amount]").fill("1200");
     await el("[name=category]").selectOption("home");
     await submit();
-    await el("#weighted").click();
-    assert.match(await el(".transfer").innerText(),/480,00/);
+    assert.match(await el("#equal .transfer").innerText(),/600,00.*\s+Sam an Alex/);
+    assert.match(await el("#weighted .transfer").innerText(),/480,00/);
+    assert.match(await el("#balanced .transfer").innerText(),/150,00/);
     await el("#extra").click();
     await el("[name=name]").fill("Kindergeld");
     await el("[name=amount]").fill("250");
     await el("[name=recipient]").selectOption("1");
     await submit();
-    assert.match(await el(".transfer").innerText(),/514,29/);
+    assert.match(await el("#weighted .transfer").innerText(),/514,29/);
+    assert.match(await el("#balanced .transfer").innerText(),/275,00/);
     await el(".extra").click();
     await el("[name=include]").uncheck();
     await submit();
-    assert.match(await el(".transfer").innerText(),/480,00/);
+    assert.match(await el("#weighted .transfer").innerText(),/480,00/);
+    assert.match(await el("#balanced .transfer").innerText(),/275,00/);
+    assert.match(await el(".before").innerText(),/1\.700,00/);
     assert.match(await el(".summary").last().innerText(),/3.950,00/);
     for(const width of [980,375,320]){
-      await page.setViewportSize({width,height:width<500?1530:1380});
+      await page.setViewportSize({width,height:width<500?1910:1590});
       assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
-      if (process.env.PREVIEW && width!==320)
+      for (const [mode,amounts] of Object.entries({
+        equal:["2.300,00","1.650,00"], weighted:["2.180,00","1.770,00"], balanced:["1.975,00","1.975,00"]
+      })) {
+        const values = el("#"+mode+" .remaining strong");
+        assert.deepEqual((await values.allTextContents()).map(s=>s.split(/\s/)[0]),amounts);
+        assert(await el("#"+mode+" .transfer").isVisible());
+      }
+      if (process.env.PREVIEW && width!==320) {
+        await el("haushaltsbudget-panel").evaluate(e=>e.scrollTop=0);
         await page.screenshot({path:path.join(process.env.PREVIEW,"budget"+width+".png")});
+      }
     }
     await el(".item:not(.extra)").first().click();
     assert.equal(await el("[name=months]").inputValue(),"12");
@@ -93,15 +109,22 @@ const path = require("node:path");
     await el("[name=category]").selectOption({label:"Abo"});
     assert.equal(await el("#familyHint").isVisible(),false);
     await submit();
-    await el("details summary").click();
-    assert.match(await el("details").innerText(),/Familienbedarf\s+Lebensmittel, Kind & Haustier\s+35,00/);
-    assert.match(await el("details").innerText(),/Abos\s+10,00/);
+    await el("#shares summary").click();
+    assert.match(await el("#shares").innerText(),/Gleich viel übrig/);
+    await el("#categories summary").click();
+    assert.match(await el("#categories").innerText(),/Familienbedarf\s+Lebensmittel, Kind & Haustier\s+35,00/);
+    assert.match(await el("#categories").innerText(),/Abos\s+10,00/);
     assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
     await el(".item").filter({hasText:"Windeln"}).click();
     assert.equal(await el("[name=category]").inputValue(),"food");
     assert.equal(await el("#familyHint").isVisible(),true);
     await el("#cancel").click();
+    await el(".item").filter({hasText:"Miete"}).click();
+    await el("[name=amount]").fill("600");
+    await submit();
+    assert.match(await el("#equal .transfer").innerText(),/Sam an Alex/);
+    assert.match(await el("#balanced .transfer").innerText(),/177,50.*\s+Alex an Sam/);
     assert.deepEqual(errors,[]);
-    console.log("OK: Gehälter, Anlegen, Jahresbetrag, Aufteilung, Breiten 980/375/320, Ändern, Löschen, Familienbedarf und Abos");
+    console.log("OK: Gehälter, Jahresbetrag, drei Modelle, Restbeträge, Breiten 980/375/320, Bearbeitung und Kategorien");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

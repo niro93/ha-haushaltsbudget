@@ -36,7 +36,19 @@ Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Au
 
 Die Monatswerte ergeben sich aus dem Rechnungsbetrag geteilt durch 1, 3, 6 oder 12. Kombinierte Beträge mit verschiedenen Intervallen bitte einzeln erfassen. Die Summen verwenden ungerundete Monatswerte. Daher kann die Summe gerundeter Einzelzeilen um Centbeträge abweichen.
 
-**50:50** verteilt die gemeinsamen Kosten hälftig. **Nach Einkommen** verwendet die jeweiligen Anteile am gemeinsamen Monatsnetto. Die Differenz zwischen dem eigenen Anteil und den selbst getragenen gemeinsamen Fixkosten bestimmt den monatlichen Ausgleich. Die Auswahl wechselt nur die Ansicht. Es werden keine Überweisungen ausgelöst oder Zahlungen erfasst.
+## Monatlicher Ausgleich
+
+Die Übersicht zeigt drei Alternativen nebeneinander. Jede Zeile gibt eine einzelne monatliche Überweisung und das danach verfügbare Geld beider Personen an. Die Beträge werden nicht addiert. Die Integration löst keine Zahlungen aus.
+
+| Modell | Berechnung |
+| --- | --- |
+| **50:50** | Jede Person trägt die Hälfte der gemeinsamen Fixkosten und ihre eigenen persönlichen Kosten. |
+| **Nach Einkommen** | Jede Person trägt die gemeinsamen Fixkosten entsprechend ihrem Anteil an den berücksichtigten Einkommen. Persönliche Kosten trägt jede Person selbst. Ohne berücksichtigtes Einkommen entfällt diese Variante. |
+| **Gleich viel übrig** | Von allen Einnahmen jeder Person werden ihre tatsächlich getragenen Fixkosten abgezogen. Wer dann mehr übrig hat, überweist die Hälfte der Differenz. |
+
+Für **Gleich viel übrig** zählen auch persönliche Fixkosten und weitere Einnahmen, die ihr von der Einkommensquote ausgenommen habt. Die Überweisung kann daher die Richtung wechseln oder höher sein als die gemeinsamen Kosten. Ein unteilbarer Cent verbleibt bei der Person mit dem höheren Ausgangsbetrag. Ist das gemeinsame Budget negativ, zeigt die Übersicht den verbleibenden Fehlbetrag pro Person.
+
+In einem Beispiel bleiben Alex nach den Fixkosten 1.700 € und Sam 2.250 €. Überweist Sam 275 € an Alex, bleiben beiden je 1.975 €.
 
 ## Lokale Daten und Sicherung
 
