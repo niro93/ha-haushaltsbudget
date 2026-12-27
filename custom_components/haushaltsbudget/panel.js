@@ -53,6 +53,9 @@ const styles = `
   *{box-sizing:border-box}main{max-width:1040px;margin:auto;padding:20px 20px 60px}
   header,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header{container-type:inline-size;min-height:60px;padding:6px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+  @media(min-width:621px){
+    :host(:not([narrow="true"])) header{padding-left:36px}
+  }
   .panel-title{display:flex;align-items:center;gap:4px;flex:1}
   #menu{display:none;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;margin-left:-8px}
   :host([narrow="true"]) #menu{display:grid}

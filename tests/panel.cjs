@@ -257,13 +257,18 @@ const path = require("node:path");
       await page.setViewportSize({width,height:4000});
       await setNarrow(width<768);
       assert.equal(await menu.isVisible(),width<768);
+      const header = await el("header").boundingBox();
+      const title = await el("header h1").boundingBox();
       if(width<768){
         const icon = await menu.boundingBox();
-        const title = await el("header h1").boundingBox();
+        assert.equal(title.x-header.x,52);
         assert(icon.x+icon.width<=title.x && icon.y<=title.y && icon.y+icon.height>=title.y+title.height);
         const before = await page.evaluate(()=>window.menuToggles);
         await page.getByRole("button",{name:"Menü öffnen"}).click();
         assert.equal(await page.evaluate(()=>window.menuToggles),before+1);
+      } else {
+        assert.equal(title.x-header.x,36);
+        assert.equal(header.height,60);
       }
       assert(await el("header").evaluate(e=>e.scrollWidth<=e.clientWidth));
       const toggleBox = await roundUp.boundingBox();
