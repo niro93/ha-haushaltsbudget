@@ -35,7 +35,7 @@ Jede Liste beginnt mit **Gemeinsame Fixkosten**, gefolgt von **Persönliche Fixk
 
 Eine Autoversicherung von 1.200 € pro Jahr erfasst du einmal mit dem Betrag `1200,00` und dem Intervall **Jährlich**. Die Ansicht zeigt 100 € pro Monat. Bei **Persönlich** trägt die angegebene Person die Kosten allein. Bei **Gemeinsam** geht der Monatswert in die Aufteilung ein.
 
-Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Auto je Person, Familienbedarf, Abos, Versicherungen und Sonstiges. Dieselben Symbole und Farben kennzeichnen die Kategorien in der Fixkostenliste. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
+Unter **Monatliche Kosten nach Kategorie** seht ihr pro Kategorie, wie viel jede Person vor dem Ausgleich zahlt und wie hoch die Summe für den Haushalt ist. Auch gemeinsame Posten zählen hier bei der Person, die sie bezahlt. Die letzte Zeile zeigt die monatlichen Fixkosten beider Personen und die Gesamtsumme. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
 
 - **Familienbedarf** umfasst beispielsweise Lebensmittel, Windeln, Babynahrung und Tierfutter. Bisherige Einträge unter „Lebensmittel & Haustier“ erscheinen automatisch hier.
 - **Abo** fasst laufende Abonnements wie Streaming, Cloudspeicher und Zeitschriften zusammen. Jahresabos zählen mit einem Zwölftel ihres Preises pro Monat. Bestehende Abos kannst du durch Antippen des Postens dieser Kategorie zuordnen.

@@ -4,6 +4,7 @@ from fractions import Fraction
 
 # "food" bleibt der gespeicherte Schlüssel für den erweiterten Familienbedarf.
 HOUSEHOLD_CATEGORIES = ("home", "food", "subscription", "insurance", "other")
+CATEGORIES = ("car", *HOUSEHOLD_CATEGORIES)
 
 
 def empty_budget():
@@ -49,13 +50,24 @@ def validate(data):
                 or type(row["payer"]) is not int or row["payer"] not in (0, 1)
                 or type(row["shared"]) is not bool
                 or type(row["months"]) is not int or row["months"] not in (1, 3, 6, 12)
-                or row["category"] not in ("car", *HOUSEHOLD_CATEGORIES)):
+                or row["category"] not in CATEGORIES):
             raise ValueError("Bitte Bezeichnung, Betrag und Zuordnung der Kosten prüfen.")
 
 
 def cents(value):
     # Kaufmännisch auf volle Cent runden, ohne binäre Gleitkommazahlen.
     return int(value + Fraction(1, 2))
+
+
+def category_amounts(groups, billed):
+    """Restcent je Spalte nach den größten Nachkommaresten verteilen."""
+    amounts = {key: [int(value) for value in pair] for key, pair in groups.items()}
+    for i, total in enumerate(billed):
+        remainder = total - sum(pair[i] for pair in amounts.values())
+        ranked = sorted(groups, key=lambda key: groups[key][i] - amounts[key][i], reverse=True)
+        for key in ranked[:remainder]:
+            amounts[key][i] += 1
+    return amounts
 
 
 def calculate(data):
@@ -74,8 +86,8 @@ def calculate(data):
     basis = list(map(cents, basis))
     basis_total = sum(basis)
     total = sum(salary)
-    paid, personal, car = [0, 0], [0, 0], [0, 0]
-    groups = dict.fromkeys(HOUSEHOLD_CATEGORIES, 0)
+    paid, personal = [0, 0], [0, 0]
+    groups = {key: [0, 0] for key in CATEGORIES}
     monthly = []
     for item in data["expenses"]:
         amount = Fraction(item["amount"], item["months"])
@@ -83,11 +95,7 @@ def calculate(data):
         i = item["payer"]
         target = paid if item["shared"] else personal
         target[i] += amount
-        category = item["category"]
-        if category == "car":
-            car[i] += amount
-        elif category in groups:
-            groups[category] += amount
+        groups[item["category"]][i] += amount
 
     shared = sum(paid)
     cost = cents(shared + sum(personal))
@@ -116,8 +124,10 @@ def calculate(data):
         "extra_monthly": extra_monthly, "earnings": salary, "basis": basis,
         "monthly": monthly, "income": total, "shared": cents(shared),
         "billed": billed, "paid": list(map(cents, paid)), "personal": list(map(cents, personal)),
-        "car": list(map(cents, car)),
-        **{key: cents(amount) for key, amount in groups.items()},
+        "by_category": category_amounts(groups, billed),
+        # Kompatibilität mit bereits geöffneten Panels bis Version 0.1.6.
+        "car": list(map(cents, groups["car"])),
+        **{key: cents(sum(groups[key])) for key in HOUSEHOLD_CATEGORIES},
         "cost": cost, "free": total - cost, "before": before,
         "equal": split(Fraction(1, 2)),
         "weighted": split(Fraction(basis[1], basis_total)) if basis_total else None,

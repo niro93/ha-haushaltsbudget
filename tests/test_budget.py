@@ -144,6 +144,37 @@ class BudgetTest(unittest.TestCase):
         for key in ("cost", "equal", "weighted", "balanced", "free"):
             self.assertEqual(before[key], after[key])
 
+    def test_categories_show_each_payer_before_transfers(self):
+        keys = ("car", "home", "food", "subscription", "insurance", "other")
+        self.assertEqual(calculate(empty_budget())["by_category"], {k: [0, 0] for k in keys})
+        for i, key in enumerate(keys, 1):
+            self.data["expenses"].extend([
+                expense(1200*i, months=12, category=key),
+                expense(50, shared=False, category=key),
+                expense(600*i, months=3, payer=1, category=key),
+            ])
+        result = calculate(self.data)
+        for i, key in enumerate(keys, 1):
+            self.assertEqual(result["by_category"][key], [100*i+50, 200*i])
+        self.assertEqual(result["billed"], [2400, 4200])
+
+    def test_category_columns_reconcile_fractional_months(self):
+        for n in range(1, 25):
+            self.data["expenses"] = [
+                expense(10000+n, months=12, category="home"),
+                expense(4001, months=3, category="insurance"),
+                expense(9999+n, months=6, payer=1, category="food"),
+                expense(11001, months=12, payer=1, category="home"),
+            ]
+            result = calculate(self.data)
+            rows = result["by_category"]
+            self.assertEqual(rows["insurance"][1], 0)
+            self.assertEqual(rows["food"][0], 0)
+            self.assertEqual(rows["car"], [0, 0])
+            totals = [sum(pair[i] for pair in rows.values()) for i in range(2)]
+            self.assertEqual(totals, result["billed"])
+            self.assertEqual(sum(totals), result["cost"])
+
     def test_reverse(self):
         self.data["expenses"] = [expense(70000), expense(80000, payer=1)]
         self.assertEqual(calculate(self.data)["weighted"]["transfer"],-20000)

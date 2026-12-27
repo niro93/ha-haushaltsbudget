@@ -51,7 +51,7 @@ const styles = `
   button{cursor:pointer;background:transparent;border:1px solid var(--line);border-radius:22px;padding:7px 15px}
   button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
   button.primary{background:var(--accent);color:var(--text-primary-color,#fff);border-color:transparent}
-  button:disabled{opacity:.55;cursor:wait}button.icon{padding:7px;border:0}
+  button:disabled{opacity:.55;cursor:wait}
   section,.summary{padding:20px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
   section{margin-top:16px}#view{container-type:inline-size}
   .summaries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -69,7 +69,7 @@ const styles = `
   td:not(:first-child),th:not(:first-child){width:30%;padding-right:clamp(4px,1vw,12px)}
   th[data-tone]{background:var(--tint);color:var(--ink);font-weight:600;border-radius:10px 10px 0 0}
   td[data-tone]{background:color-mix(in srgb,var(--tint) 48%,var(--paper));color:var(--ink)}
-  tbody tr:last-child td[data-tone]{font-weight:600}
+  table:not(.breakdown) tbody tr:last-child td[data-tone]{font-weight:600}
   .compare{container-type:inline-size}
   .model,.columns,.before{display:grid;grid-template-columns:1.35fr 1.15fr 1fr 1fr;gap:12px;align-items:center}
   .model{padding:14px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -149,7 +149,26 @@ const styles = `
     .item.expense{gap:7px 5px}
   }
   details{margin-top:12px}summary{cursor:pointer;min-height:35px;padding-top:6px}
-  details .row{padding:7px 0}
+  #categories{container-type:inline-size}
+  .breakdown tr>:first-child{width:34%}
+  .breakdown tr>:not(:first-child){width:22%}
+  .breakdown tr>:last-child{font-weight:600;color:inherit}
+  .breakdown tfoot>* >*{font-weight:600;border-top:2px solid var(--line);border-bottom:0}
+  .breakdown tfoot th{color:inherit}
+  .breakdown small{display:none}
+  @container (max-width:560px){
+    .breakdown,.breakdown tbody,.breakdown tfoot{display:block}
+    .breakdown thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .breakdown tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
+      gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+    .breakdown tr>:first-child,.breakdown tr>:not(:first-child){
+      width:auto;border:0;padding:0;min-width:0;font-size:14px}
+    .breakdown tr>:last-child{grid-area:1/2;font-size:15px}
+    .breakdown tr>td[data-tone]{padding:6px 9px;border-radius:8px;text-align:left;font-weight:550}
+    .breakdown small{display:block;color:inherit;font-size:12px}
+    .breakdown .category{font-size:12px;padding:4px 6px;gap:4px}
+    .breakdown tfoot tr{border-top:2px solid var(--line);padding-bottom:0}
+  }
   dialog{background:var(--paper);color:inherit;border:0;border-radius:18px;width:min(460px,94%);padding:22px}
   dialog::backdrop{background:rgb(0 0 0/.45)}form{display:grid;gap:14px}
   label{display:grid;gap:5px;min-width:0}input,select{border:1px solid var(--line);border-radius:8px;
@@ -171,7 +190,7 @@ const styles = `
     .item .original{grid-row:2;grid-column:1/3;text-align:left;font-size:13px;color:var(--dim);padding-left:13px}
     .item .original small{display:inline;margin-left:6px}.item strong{grid-column:2;grid-row:1}
     .extra>span:last-child{grid-column:3;grid-row:1}td,th{font-size:13px;padding:9px 0 9px 4px}
-    header{padding:6px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
+    header{padding:6px 12px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
     .fields{grid-template-columns:1fr}dialog{padding:16px}
   }
 `;
@@ -181,12 +200,9 @@ class BudgetPanel extends HTMLElement {
     super();
     this.attachShadow({mode:"open"});
     this.shadowRoot.innerHTML = `<style>${styles}</style>
-      <header><button class="icon" id="menu" aria-label="Menü öffnen">☰</button>
-      <h1>Haushaltsbudget</h1><button id="refresh">Neu laden</button></header>
+      <header><h1>Haushaltsbudget</h1><button id="refresh">Neu laden</button></header>
       <main><p id="error" role="alert"></p><div id="view">Budget wird geladen …</div></main>
       <dialog aria-labelledby="heading"></dialog>`;
-    this.$("#menu").onclick = () => this.dispatchEvent(
-      new CustomEvent("hass-toggle-menu",{bubbles:true, composed:true}));
     this.$("#refresh").onclick = () => this.request();
   }
 
@@ -233,8 +249,12 @@ class BudgetPanel extends HTMLElement {
     const person = i => `<b class="person" data-tone="${color(i)}">${names[i]}</b>`;
     const summary = (label, amount) => `<div class="summary"><span>${label}</span><strong>${euro(amount)}</strong></div>`;
     const row = (label, amounts) => `<tr><td>${label}</td>${amounts.map((n,i)=>`<td data-tone="${color(i)}">${euro(n)}</td>`).join("")}</tr>`;
-    const head = `<thead><tr><th>Monatlich</th>${names.map((name,i)=>
-      `<th scope="col" class="marked" data-tone="${color(i)}">${name}</th>`).join("")}</tr></thead>`;
+    const personHeaders = names.map((name,i)=>
+      `<th scope="col" class="marked" data-tone="${color(i)}">${name}</th>`).join("");
+    const head = `<thead><tr><th>Monatlich</th>${personHeaders}</tr></thead>`;
+    const categoryRow = (label, amounts) => `<tr><th scope="row">${label}</th>
+      ${amounts.map((amount,i)=>`<td data-tone="${color(i)}"><small aria-hidden="true">${names[i]}</small>${euro(amount)}</td>`).join("")}
+      <td>${euro(amounts[0]+amounts[1])}</td></tr>`;
     const extras = d.extras || [];
     const baseTotal = r.basis[0] + r.basis[1];
     const percent = r.basis.map(v => (100*v/(baseTotal || 1)).toLocaleString("de-DE",{maximumFractionDigits:2})+" %");
@@ -308,12 +328,13 @@ class BudgetPanel extends HTMLElement {
           <small>Ein negativer Betrag bedeutet, dass die Person mehr erhält, als sie an Fixkosten zahlt.</small>
         </details>
         <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
-          <table>${head}<tbody>${row(badge("car"),r.car)}</tbody></table>
-          <div class="row">${badge("home")}<strong>${euro(r.home)}</strong></div>
-          <div class="row">${badge("food")}<strong>${euro(r.food)}</strong></div>
-          <div class="row">${badge("subscription","Abos")}<strong>${euro(r.subscription)}</strong></div>
-          <div class="row">${badge("insurance","Versicherungen")}<strong>${euro(r.insurance)}</strong></div>
-          <div class="row">${badge("other")}<strong>${euro(r.other)}</strong></div>
+          <table class="breakdown" aria-label="Monatliche Fixkosten vor dem Ausgleich">
+            <thead><tr><th scope="col">Kategorie</th>${personHeaders}<th scope="col">Gesamt</th></tr></thead>
+            <tbody>${Object.entries(r.by_category).map(([key,amounts])=>
+              categoryRow(badge(key, {subscription:"Abos",insurance:"Versicherungen"}[key]),amounts)
+            ).join("")}</tbody>
+            <tfoot>${categoryRow("Summe",r.billed)}</tfoot>
+          </table>
         </details>
       </section>
       <section>

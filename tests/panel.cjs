@@ -41,6 +41,10 @@ const path = require("node:path");
       await el("dialog").waitFor({state:"hidden"});
     }
     await el("#people").waitFor();
+    assert.deepEqual(await el("header button").allTextContents(),["Neu laden"]);
+    assert.equal(await el("#menu").count(),0);
+    const categoryValues = key => el(key ? '#categories tr:has([data-category="'+key+'"]) td' : "#categories tfoot td")
+      .evaluateAll(cells=>cells.map(c=>c.lastChild.textContent.trim().split(/\s/)[0]));
     assert.match(await el("#weighted").innerText(),/mindestens eine Einnahme/);
     assert.match(await el("#balanced .transfer").innerText(),/Kein Ausgleich/);
     await el("#people").click();
@@ -133,7 +137,7 @@ const path = require("node:path");
     assert.equal(await el("[name=category]").getAttribute("data-category"),"insurance");
     await submit();
     await el("#categories summary").click();
-    assert.match(await el("#categories").innerText(),/Versicherungen\s+50,00/);
+    assert.deepEqual(await categoryValues("insurance"),["50,00","0,00","50,00"]);
     await el("#categories summary").click();
     assert.match(await car.innerText(),/50,00/);
     await car.click();
@@ -167,8 +171,8 @@ const path = require("node:path");
     await el("#shares summary").click();
     assert.match(await el("#shares").innerText(),/Gleich viel übrig/);
     await el("#categories summary").click();
-    assert.match(await el("#categories").innerText(),/Familienbedarf\s+35,00/);
-    assert.match(await el("#categories").innerText(),/Abos\s+10,00/);
+    assert.deepEqual(await categoryValues("food"),["35,00","0,00","35,00"]);
+    assert.deepEqual(await categoryValues("subscription"),["10,00","0,00","10,00"]);
     assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
     await el(".item").filter({hasText:"Windeln"}).click();
     assert.equal(await el("[name=category]").inputValue(),"food");
@@ -197,13 +201,23 @@ const path = require("node:path");
     );
     await el("#refresh").click();
     await el(".expense [data-category=other]").waitFor();
+    await el("#categories summary").click();
+    assert.equal(await el("#categories tbody tr").count(),6);
+    assert.deepEqual(await el("#categories thead th").allTextContents(),["Kategorie",first,second,"Gesamt"]);
+    assert.deepEqual(await categoryValues("car"),["100,00","0,00","100,00"]);
+    assert.deepEqual(await categoryValues("home"),["1.200,00","0,00","1.200,00"]);
+    assert.deepEqual(await categoryValues("food"),["0,00","400,00","400,00"]);
+    assert.deepEqual(await categoryValues("subscription"),["14,99","0,00","14,99"]);
+    assert.deepEqual(await categoryValues("insurance"),["0,00","7,50","7,50"]);
+    assert.deepEqual(await categoryValues("other"),["0,00","15,00","15,00"]);
+    assert.deepEqual(await categoryValues(),["1.314,99","422,50","1.737,49"]);
     assert.deepEqual(await tones(".payer"),["blue","green"]);
     assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.314,99 €","422,50 €"]);
     assert.deepEqual(await subtotals(),["1.214,99 €","100,00 €","407,50 €","15,00 €"]);
     const order = () => el(".expense").evaluateAll(els=>els.map(e=>e.dataset.index));
     assert.deepEqual(await order(),["6","3","1","0","2","4","5"]);
     for (const width of [980,768,375,320]) {
-      await page.setViewportSize({width,height:2700});
+      await page.setViewportSize({width,height:4000});
       const [a,b] = await el(".payer").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
       assert(width>=768 ? a.right<=b.left && a.top===b.top : a.bottom<=b.top && a.left===b.left);
       for (const dark of [false,true]) {
@@ -218,6 +232,16 @@ const path = require("node:path");
         assert.equal(new Set(badges.map(b=>b.color)).size,6);
         assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
         assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
+        // Auf schmalen Geräten ist der Tabellenkopf nur für Screenreader vorhanden.
+        const visibleRows=width<600 ? "#categories tbody tr, #categories tfoot tr" : "#categories tr";
+        assert(await el(visibleRows).evaluateAll(rows=>rows.every(row=>{
+          const box=row.getBoundingClientRect();
+          return row.scrollWidth<=row.clientWidth+1 && [...row.cells].every(cell=>{
+            const rect=cell.getBoundingClientRect();
+            return rect.left>=box.left-1 && rect.right<=box.right+1 && cell.scrollWidth<=cell.clientWidth+1;
+          });
+        })));
+        assert.equal(await el("#categories tbody td small").first().isVisible(),width<600);
         if (process.env.PREVIEW && [375,980].includes(width)) {
           const height=await el("haushaltsbudget-panel").evaluate(e=>{
             e.scrollTop=0;
@@ -225,6 +249,9 @@ const path = require("node:path");
           });
           await page.screenshot({path:path.join(process.env.PREVIEW,"budget"+width+(dark?"-dark":"")+".png"),
             clip:{x:0,y:0,width,height}});
+          await el("#categories").screenshot({
+            path:path.join(process.env.PREVIEW,"budget-tabelle"+width+(dark?"-dark":"")+".png")
+          });
           if (width===980) await el("main section:last-child").screenshot({
             path:path.join(process.env.PREVIEW,"budget-kategorien"+(dark?"-dark":"")+".png")
           });
@@ -238,6 +265,8 @@ const path = require("node:path");
     assert.equal(await el(".payer").last().locator(".expense").filter({hasText:"Streaming"}).count(),1);
     assert.deepEqual(await order(),["6","1","0","3","2","4","5"]);
     assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.304,99 €","432,50 €"]);
+    assert.deepEqual(await categoryValues("subscription"),["4,99","10,00","14,99"]);
+    assert.deepEqual(await categoryValues(),["1.304,99","432,50","1.737,49"]);
     assert.deepEqual(await subtotals(),["1.204,99 €","100,00 €","417,50 €","15,00 €"]);
     await el(".expense").filter({hasText:"Streaming"}).click();
     await el("[name=shared]").selectOption("no");
@@ -247,6 +276,6 @@ const path = require("node:path");
     assert.equal(data.expenses[3].name,"Streaming");
     assert.equal(data.expenses[3].shared,false);
     assert.deepEqual(errors,[]);
-    console.log("OK: Fixkosten je Person, Wechsel der zahlenden Person, sechs Kategorien, Hell/Dunkel, Breiten 980/768/375/320");
+    console.log("OK: Kopfzeile, Fixkosten je Person, Kategorietabelle mit Summen, Hell/Dunkel, Breiten 980/768/375/320");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});
