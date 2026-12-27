@@ -1,5 +1,9 @@
 const currency = new Intl.NumberFormat("de-DE", {style: "currency", currency: "EUR"});
-const euro = cents => currency.format(cents / 100);
+const wholeCurrency = new Intl.NumberFormat("de-DE", {
+  style:"currency", currency:"EUR", minimumFractionDigits:0, maximumFractionDigits:0
+});
+const exactEuro = cents => currency.format(cents / 100);
+const roundedEuro = cents => wholeCurrency.format(Math.ceil(cents / 100) || 0);
 const editAmount = cents => (cents / 100).toFixed(2).replace(".", ",");
 const periods = {1:"Monatlich", 3:"Vierteljährlich", 6:"Halbjährlich", 12:"Jährlich"};
 const categories = {
@@ -44,7 +48,23 @@ const styles = `
     border-radius:50%;vertical-align:1px;margin-right:6px}
   *{box-sizing:border-box}main{max-width:1040px;margin:auto;padding:20px 20px 60px}
   header,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  header{min-height:60px;padding:6px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+  header{container-type:inline-size;min-height:60px;padding:6px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+  .round-switch{display:flex;align-items:center;gap:8px;min-height:42px;font-size:14px;cursor:pointer}
+  #round-up{appearance:none;flex:none;width:38px;height:22px;min-height:0;margin:0;padding:3px;
+    background:var(--dim);border:0;border-radius:12px;cursor:pointer}
+  #round-up::before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:white}
+  #round-up:checked{background:var(--accent)}
+  #round-up:checked::before{transform:translateX(16px)}
+  #round-up:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  #round-up:disabled{opacity:.55;cursor:wait}
+  @container (max-width:530px){
+    header h1{flex-basis:100%}
+    .round-switch{margin-right:auto}
+  }
+  @container (max-width:330px){
+    .round-switch{font-size:13px;gap:6px}
+    #refresh{font-size:13px;padding:7px 9px}
+  }
   .row{justify-content:space-between}.actions{justify-content:flex-end}
   h1,h2,p{margin:0}h1{font-size:20px;font-weight:500;flex:1}h2{font-size:18px;font-weight:550}
   button,input,select{font:inherit;color:inherit;min-height:42px}
@@ -200,10 +220,20 @@ class BudgetPanel extends HTMLElement {
     super();
     this.attachShadow({mode:"open"});
     this.shadowRoot.innerHTML = `<style>${styles}</style>
-      <header><h1>Haushaltsbudget</h1><button id="refresh">Neu laden</button></header>
+      <header>
+        <h1>Haushaltsbudget</h1>
+        <label class="round-switch"><input type="checkbox" role="switch" id="round-up" disabled>Auf volle Euro aufrunden</label>
+        <button id="refresh">Neu laden</button>
+      </header>
       <main><p id="error" role="alert"></p><div id="view">Budget wird geladen …</div></main>
       <dialog aria-labelledby="heading"></dialog>`;
     this.$("#refresh").onclick = () => this.request();
+    this.$("#round-up").onchange = event => {
+      const data = {...this.state.data};
+      if (event.target.checked) data.round_up = true;
+      else delete data.round_up;
+      this.request(data);
+    };
   }
 
   $(query) { return this.shadowRoot.querySelector(query); }
@@ -222,6 +252,8 @@ class BudgetPanel extends HTMLElement {
   async request(data) {
     if (this.busy) return;
     this.busy = true;
+    const roundUp = this.$("#round-up");
+    roundUp.disabled = true;
     const dialog = this.$("dialog");
     const error = this.$(dialog.open ? "#formError" : "#error");
     error.textContent = "";
@@ -238,12 +270,15 @@ class BudgetPanel extends HTMLElement {
       if (!this.state) this.$("#view").textContent = "";
     } finally {
       this.busy = false;
+      roundUp.checked = this.state?.data.round_up ?? false;
+      roundUp.disabled = !this.state;
       this.shadowRoot.querySelectorAll("button").forEach(b => b.disabled = false);
     }
   }
 
   render() {
     const {data:d, result:r} = this.state;
+    const euro = d.round_up ? roundedEuro : exactEuro;
     const names = d.names.map(esc);
     const color = i => tone(i,d.swap_colors);
     const person = i => `<b class="person" data-tone="${color(i)}">${names[i]}</b>`;
@@ -441,7 +476,7 @@ class BudgetPanel extends HTMLElement {
         const output = this.$("output");
         try {
           const amount = readAmount(form.elements.amount.value);
-          output.textContent = euro(Math.round(amount/Number(form.elements.months.value)))+" pro Monat";
+          output.textContent = exactEuro(Math.round(amount/Number(form.elements.months.value)))+" pro Monat";
         } catch { output.textContent = "Monatsbetrag wird automatisch berechnet."; }
       };
       form.oninput();

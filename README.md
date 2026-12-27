@@ -21,6 +21,8 @@ Die erste Einrichtung startet mit zwei Platzhaltern, 0 € Einkommen und leeren 
 
 Die erste Person ist blau markiert, die zweite grün. Unter **Namen und Gehälter → Farben tauschen** könnt ihr die Zuordnung umkehren. Nach dem Speichern gilt sie auf allen Geräten. Bei einer Ausgabe kennzeichnet die Farbe, wer zahlt, bei einer Einnahme, wer sie erhält.
 
+Mit **Auf volle Euro aufrunden** neben **Neu laden** zeigt die Übersicht zum Beispiel 12,01 € als 13 € an. Ganze Eurobeträge bleiben unverändert. Die Einstellung wird für den Haushalt gespeichert und gilt nach dem Laden auf allen Geräten. Eingaben und Berechnungen bleiben unverändert. Jede Summe wird erst für die Anzeige aufgerundet und kann daher von der Summe der angezeigten Einzelbeträge abweichen.
+
 ## Weitere Einnahmen
 
 Die erste Kachel **Nettoeinkommen gesamt** zeigt beide Nettogehälter plus alle weiteren Einnahmen pro Monat. Über **+ Einnahme** erfasst ihr etwa Kindergeld mit eigenem Betrag, Intervall und Empfänger. Tragt es nicht zusätzlich beim Nettogehalt ein. Der monatliche Anteil erhöht immer das verfügbare Einkommen dieser Person und das Gesamtbudget.

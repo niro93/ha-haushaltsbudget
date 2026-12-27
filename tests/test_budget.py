@@ -254,6 +254,25 @@ class BudgetTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             calculate(dict(self.data, swap_colors="false"))
 
+    def test_rounding_is_a_saved_display_preference(self):
+        self.data["expenses"] = [expense(12001, 12), expense(499)]
+        rounded = dict(self.data, round_up=True, swap_colors=True)
+        self.assertEqual(calculate(rounded), calculate(self.data))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"test.db"
+            rev, _ = load(path)
+            save(path, rev, self.data)
+            self.assertNotIn("round_up", load(path)[1])
+            save(path, 1, rounded)
+            rev, restored = load(path)
+            self.assertEqual(restored, rounded)
+            del restored["round_up"]
+            save(path, rev, restored)
+            self.assertEqual(load(path)[1], dict(self.data, swap_colors=True))
+        for invalid in (1, "false", None):
+            with self.assertRaises(ValueError):
+                calculate(dict(self.data, round_up=invalid))
+
     def test_validation(self):
         for item in [expense(1,5), expense(-1), expense(True), expense(1,payer=2), expense(1.0)]:
             with self.assertRaises(ValueError):

@@ -20,10 +20,13 @@ def valid_money(value):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"extras", "swap_colors"} != {"names", "income", "expenses"}:
+    optional = {"extras", "swap_colors", "round_up"}
+    if not isinstance(data, dict) or set(data) - optional != {"names", "income", "expenses"}:
         raise ValueError("Ungültiges Haushaltsbudget.")
     if type(data.get("swap_colors", False)) is not bool:
         raise ValueError("Ungültige Farbzuordnung.")
+    if type(data.get("round_up", False)) is not bool:
+        raise ValueError("Ungültige Rundungseinstellung.")
     names, income, expenses = data["names"], data["income"], data["expenses"]
     if (not isinstance(names, list) or len(names) != 2 or not all(map(valid_text, names))
             or names[0].strip().casefold() == names[1].strip().casefold()):

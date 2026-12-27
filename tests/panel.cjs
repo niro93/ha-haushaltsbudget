@@ -11,8 +11,10 @@ const path = require("node:path");
     const errors = [];
     page.on("pageerror", e=>errors.push(String(e)));
     let data = {names:["Person 1","Person 2"],income:[0,0],expenses:[]}, revision=0;
+    let failSave = false;
     await page.exposeFunction("request",msg=>{
       if(msg.type==="haushaltsbudget/save"){
+        if(failSave) throw new Error("Speichern fehlgeschlagen");
         assert.equal(msg.revision,revision++);
         data=msg.data;
       } else assert.equal(msg.type,"haushaltsbudget/get");
@@ -41,6 +43,8 @@ const path = require("node:path");
       await el("dialog").waitFor({state:"hidden"});
     }
     await el("#people").waitFor();
+    const roundUp = page.getByRole("switch",{name:"Auf volle Euro aufrunden"});
+    assert.equal(await roundUp.isChecked(),false);
     assert.deepEqual(await el("header button").allTextContents(),["Neu laden"]);
     assert.equal(await el("#menu").count(),0);
     const categoryValues = key => el(key ? '#categories tr:has([data-category="'+key+'"]) td' : "#categories tfoot td")
@@ -216,8 +220,29 @@ const path = require("node:path");
     assert.deepEqual(await subtotals(),["1.214,99 €","100,00 €","407,50 €","15,00 €"]);
     const order = () => el(".expense").evaluateAll(els=>els.map(e=>e.dataset.index));
     assert.deepEqual(await order(),["6","3","1","0","2","4","5"]);
+    const beforeRounding = structuredClone(data);
+    await roundUp.check();
+    await el("#round-up:enabled").waitFor();
+    assert.deepEqual(data,{...beforeRounding,round_up:true});
+    await el("#refresh").click();
+    await el("#round-up:enabled").waitFor();
+    assert(await roundUp.isChecked());
+    assert.deepEqual(await categoryValues("subscription"),["15","0","15"]);
+    assert.deepEqual(await categoryValues("insurance"),["0","8","8"]);
+    assert.deepEqual(await categoryValues("car"),["100","0","100"]);
+    assert.deepEqual(await categoryValues(),["1.315","423","1.738"]);
+    assert.doesNotMatch(await el("#view").textContent(),/,\d\d\s*€/);
+    await el(".expense").filter({hasText:"Musik"}).click();
+    assert.equal(await el("[name=amount]").inputValue(),"4,99");
+    assert.match(await el("output").innerText(),/4,99/);
+    await submit();
+    assert.deepEqual(data,{...beforeRounding,round_up:true});
     for (const width of [980,768,375,320]) {
       await page.setViewportSize({width,height:4000});
+      assert(await el("header").evaluate(e=>e.scrollWidth<=e.clientWidth));
+      const toggleBox = await roundUp.boundingBox();
+      const refreshBox = await el("#refresh").boundingBox();
+      assert(toggleBox.x+toggleBox.width<=refreshBox.x && Math.abs(toggleBox.y-refreshBox.y)<15);
       const layout = await el("#view > *").evaluateAll(blocks=>blocks.map(block=>({
         label:block.querySelector("h2")?.textContent.split(" · ")[0] ?? block.querySelectorAll(".summary").length,
         top:block.getBoundingClientRect().top, bottom:block.getBoundingClientRect().bottom
@@ -255,6 +280,9 @@ const path = require("node:path");
           });
           await page.screenshot({path:path.join(process.env.PREVIEW,"budget"+width+(dark?"-dark":"")+".png"),
             clip:{x:0,y:0,width,height}});
+          await el("header").screenshot({
+            path:path.join(process.env.PREVIEW,"budget-header"+width+(dark?"-dark":"")+".png")
+          });
           await el("#categories").screenshot({
             path:path.join(process.env.PREVIEW,"budget-tabelle"+width+(dark?"-dark":"")+".png")
           });
@@ -264,6 +292,19 @@ const path = require("node:path");
         }
       }
     }
+    failSave = true;
+    await el(".round-switch").click();
+    await el("#round-up:enabled").waitFor();
+    assert.match(await el("#error").innerText(),/Speichern fehlgeschlagen/);
+    assert(await roundUp.isChecked());
+    failSave = false;
+    await roundUp.uncheck();
+    await el("#round-up:enabled").waitFor();
+    assert.deepEqual(data,beforeRounding);
+    await el("#refresh").click();
+    await el("#round-up:enabled").waitFor();
+    assert.equal(await roundUp.isChecked(),false);
+    assert.deepEqual(await categoryValues(),["1.314,99","422,50","1.737,49"]);
     await el(".expense").filter({hasText:"Streaming"}).click();
     assert.equal(await el("[name=name]").inputValue(),"Streaming");
     await el("[name=payer]").selectOption("1");
