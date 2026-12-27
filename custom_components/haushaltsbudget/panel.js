@@ -17,7 +17,7 @@ const categoryIcons = {
 const badge = (key, label=categories[key]) => `<span class="category" data-category="${key}">
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${categoryIcons[key]}"/></svg>${label}</span>`;
-const familyHint = "Lebensmittel, Kind & Haustier";
+const expenseOrder = new Intl.Collator("de-DE", {sensitivity:"base", numeric:true});
 const tone = (index, swapped) => index === (swapped ? 1 : 0) ? "blue" : "green";
 const esc = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")
   .replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -114,13 +114,16 @@ const styles = `
   .payer-head button{background:var(--paper);border-color:transparent;font-weight:550;
     color:var(--ink);font-size:14px;padding:6px 12px}
   .payer-head button:hover{border-color:var(--dot)}
-  .payer .empty{color:var(--dim);padding:16px 4px}
+  .expense-group{margin-top:16px}
+  .expense-group h4{display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:4px 8px;margin:0;padding:8px 10px;border-radius:8px;
+    font-size:14px;font-weight:600;background:color-mix(in srgb,var(--tint) 55%,var(--paper))}
+  .expense-group h4 strong{color:var(--ink);font-weight:600}
   .item.expense{grid-template-columns:minmax(0,1fr) auto 14px;gap:7px 8px;padding:15px 3px}
   .expense>span:first-child{padding-left:0;font-weight:500}
   .expense>span:first-child::before{display:none}
   .expense strong{grid-row:1;grid-column:2;font-weight:600}
-  .expense .expense-meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;grid-column:1;grid-row:2}
-  .expense-meta small{font-size:12px}
+  .expense .category{grid-column:1;grid-row:2}
   .item.expense .original{grid-column:2;grid-row:2;text-align:right;font-size:13px;color:var(--dim);padding:0}
   .item.expense .original small{display:block;font-size:12px;margin:0}
   .expense>span:last-child{grid-row:1/3;grid-column:3;color:var(--dim);font-size:19px}
@@ -144,12 +147,9 @@ const styles = `
   @container (max-width:350px){
     .payer-head{padding:10px}.payer-head strong{font-size:18px}
     .item.expense{gap:7px 5px}
-    .expense .expense-meta{gap:4px}
   }
   details{margin-top:12px}summary{cursor:pointer;min-height:35px;padding-top:6px}
-  details .row{padding:7px 0}details .row>div{flex:1;min-width:130px}
-  details .row small{margin-top:4px}
-  small[hidden]{display:none}
+  details .row{padding:7px 0}
   dialog{background:var(--paper);color:inherit;border:0;border-radius:18px;width:min(460px,94%);padding:22px}
   dialog::backdrop{background:rgb(0 0 0/.45)}form{display:grid;gap:14px}
   label{display:grid;gap:5px;min-width:0}input,select{border:1px solid var(--line);border-radius:8px;
@@ -162,7 +162,7 @@ const styles = `
   .check{display:flex;align-items:center;gap:10px;cursor:pointer}
   .check input{width:20px;height:20px;min-height:20px;flex-shrink:0;accent-color:var(--accent)}
   .danger,[role=alert]{color:var(--error-color,#b22222)}.danger{margin-right:auto}
-  [role=alert]:not(:empty){padding:12px 0}.empty{padding:20px 0 6px}
+  [role=alert]:not(:empty){padding:12px 0}
   @media(max-width:620px){
     main{padding:12px 10px 48px}section,.summary{padding:13px}
     .summary strong{font-size:clamp(16px,4.7vw,22px)}
@@ -253,17 +253,27 @@ class BudgetPanel extends HTMLElement {
     };
     const infoOpen = this.$("#categories")?.open;
     const sharesOpen = this.$("#shares")?.open;
-    const expensesByPayer = [[], []];
-    d.expenses.forEach((x,i) => {
-      expensesByPayer[x.payer].push(`
+    // Nur die Anzeige sortieren. Bearbeiten, Löschen und Monatswerte nutzen den Originalindex.
+    const expensesByPayer = names.map(()=>({shared:[],personal:[]}));
+    d.expenses.forEach((item,index) => {
+      expensesByPayer[item.payer][item.shared ? "shared" : "personal"].push({item,index});
+    });
+    const expenseGroup = (entries,title,total) => {
+      entries.sort(({item:a},{item:b}) =>
+        expenseOrder.compare(categories[a.category],categories[b.category]) ||
+        expenseOrder.compare(a.name,b.name));
+      return `<div class="expense-group">
+        <h4>${title}<strong>${euro(total)}</strong></h4>
+        ${entries.map(({item:x,index:i})=>`
         <button class="item expense" data-index="${i}" data-tone="${color(x.payer)}">
           <span>${esc(x.name)}</span>
           <strong>${euro(r.monthly[i])}</strong>
-          <span class="expense-meta">${badge(x.category)}<small>${x.shared?"Gemeinsam":"Persönlich"}</small></span>
+          ${badge(x.category)}
           <span class="original">${x.months===1 ? periods[1] : `${euro(x.amount)}<small>${periods[x.months]}</small>`}</span>
           <span aria-hidden="true">›</span>
-        </button>`);
-    });
+        </button>`).join("")}
+      </div>`;
+    };
     this.$("#view").innerHTML = `
       <div class="summaries">
         ${summary("Nettoeinkommen gesamt",r.income)}
@@ -300,7 +310,7 @@ class BudgetPanel extends HTMLElement {
         <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
           <table>${head}<tbody>${row(badge("car"),r.car)}</tbody></table>
           <div class="row">${badge("home")}<strong>${euro(r.home)}</strong></div>
-          <div class="row"><div>${badge("food")}<small>${esc(familyHint)}</small></div><strong>${euro(r.food)}</strong></div>
+          <div class="row">${badge("food")}<strong>${euro(r.food)}</strong></div>
           <div class="row">${badge("subscription","Abos")}<strong>${euro(r.subscription)}</strong></div>
           <div class="row">${badge("insurance","Versicherungen")}<strong>${euro(r.insurance)}</strong></div>
           <div class="row">${badge("other")}<strong>${euro(r.other)}</strong></div>
@@ -327,7 +337,8 @@ class BudgetPanel extends HTMLElement {
                 <strong>${euro(r.billed[i])}</strong></div>
               <button class="add-expense" data-payer="${i}" aria-label="Posten für ${name} hinzufügen">+ Posten</button>
             </div>
-            ${expensesByPayer[i].join("") || '<p class="empty">Noch keine Fixkosten eingetragen.</p>'}
+            ${expenseGroup(expensesByPayer[i].shared,"Gemeinsame Fixkosten",r.paid[i])}
+            ${expenseGroup(expensesByPayer[i].personal,"Persönliche Fixkosten",r.personal[i])}
           </article>`).join("")}</div>
       </section>`;
     this.$("#people").onclick = () => this.edit("people");
@@ -366,8 +377,7 @@ class BudgetPanel extends HTMLElement {
         <small>Bei „Gleich viel übrig“ und im verfügbaren Budget zählt die Einnahme immer.</small>` : `
         <div class="fields">${select("payer","Wer zahlt?",d.names,x.payer)}
         ${select("shared","Kostenart",{yes:"Gemeinsam",no:"Persönlich"},x.shared?"yes":"no")}</div>
-        ${select("category","Kategorie",categories,x.category)}
-        <small id="familyHint" hidden>${esc(familyHint)}</small>`;
+        ${select("category","Kategorie",categories,x.category)}`;
     dialog.innerHTML = `<form autocomplete="off">
       <h2 id="heading">${heading}</h2>
       ${people ? d.names.map((name,i)=>`<div class="fields" data-tone="${tone(i,swapped)}">
@@ -403,10 +413,7 @@ class BudgetPanel extends HTMLElement {
       owner.onchange();
       if (!extra) {
         const category = form.elements.category;
-        category.onchange = () => {
-          category.dataset.category = category.value;
-          this.$("#familyHint").hidden = category.value !== "food";
-        };
+        category.onchange = () => { category.dataset.category = category.value; };
         category.onchange();
       }
       form.oninput = () => {

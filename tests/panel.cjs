@@ -47,7 +47,8 @@ const path = require("node:path");
     for(const [key,value] of Object.entries({name0:first,name1:second,net0:"3000",net1:"2000"}))
       await el('[name='+key+']').fill(value);
     await submit();
-    assert.equal(await el(".payer .empty").count(),2);
+    const subtotals = () => el(".expense-group h4 strong").allTextContents();
+    assert.deepEqual(await subtotals(),Array(4).fill("0,00 €"));
     await addExpense(0);
     await el("[name=name]").fill("Autoversicherung");
     await el("[name=amount]").fill("1200,00");
@@ -124,7 +125,8 @@ const path = require("node:path");
     await el("#swap").click();
     await submit();
     assert.deepEqual(data,JSON.parse(original));
-    await el(".item:not(.extra)").first().click();
+    const car = el(".expense").filter({hasText:"Autoversicherung"});
+    await car.click();
     assert.equal(await el("[name=months]").inputValue(),"12");
     await el("[name=amount]").fill("600");
     await el("[name=category]").selectOption({label:"Versicherung"});
@@ -133,13 +135,14 @@ const path = require("node:path");
     await el("#categories summary").click();
     assert.match(await el("#categories").innerText(),/Versicherungen\s+50,00/);
     await el("#categories summary").click();
-    assert.match(await el(".item:not(.extra)").first().innerText(),/50,00/);
-    await el(".item:not(.extra)").first().click();
+    assert.match(await car.innerText(),/50,00/);
+    await car.click();
     assert.equal(await el("[name=category]").inputValue(),"insurance");
     page.once("dialog", dialog=>dialog.accept());
     await el("#delete").click();
     await el("dialog").waitFor({state:"hidden"});
     assert.equal(await el(".item:not(.extra)").count(),1);
+    assert.equal(data.expenses[0].name,"Miete");
     await el(".extra").click();
     page.once("dialog", dialog=>dialog.accept());
     await el("#delete").click();
@@ -153,24 +156,23 @@ const path = require("node:path");
     await el("[name=payer]").selectOption("0");
     await el("[name=category]").selectOption("food");
     assert.equal(await el("[name=category]").getAttribute("data-category"),"food");
-    assert.equal(await el("#familyHint").isVisible(),true);
+    assert.doesNotMatch(await el("dialog").innerText(),/Lebensmittel, Kind/);
     await submit();
     await addExpense(0);
     await el("[name=name]").fill("Streaming");
     await el("[name=amount]").fill("120");
     await el("[name=months]").selectOption("12");
     await el("[name=category]").selectOption({label:"Abo"});
-    assert.equal(await el("#familyHint").isVisible(),false);
     await submit();
     await el("#shares summary").click();
     assert.match(await el("#shares").innerText(),/Gleich viel übrig/);
     await el("#categories summary").click();
-    assert.match(await el("#categories").innerText(),/Familienbedarf\s+Lebensmittel, Kind & Haustier\s+35,00/);
+    assert.match(await el("#categories").innerText(),/Familienbedarf\s+35,00/);
     assert.match(await el("#categories").innerText(),/Abos\s+10,00/);
     assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
     await el(".item").filter({hasText:"Windeln"}).click();
     assert.equal(await el("[name=category]").inputValue(),"food");
-    assert.equal(await el("#familyHint").isVisible(),true);
+    assert.doesNotMatch(await el("dialog").innerText(),/Lebensmittel, Kind/);
     await el("#cancel").click();
     await el(".item").filter({hasText:"Miete"}).click();
     await el("[name=amount]").fill("600");
@@ -190,13 +192,16 @@ const path = require("node:path");
       {name:"Wocheneinkäufe",payer:1,shared:true,amount:40000,months:1,category:"food"},
       {name:"Streaming",payer:0,shared:true,amount:12000,months:12,category:"subscription"},
       {name:"Hausratversicherung",payer:1,shared:true,amount:9000,months:12,category:"insurance"},
-      {name:"Vereinsbeitrag",payer:1,shared:false,amount:4500,months:3,category:"other"}
+      {name:"Vereinsbeitrag",payer:1,shared:false,amount:4500,months:3,category:"other"},
+      {name:"Musik",payer:0,shared:true,amount:499,months:1,category:"subscription"}
     );
     await el("#refresh").click();
     await el(".expense [data-category=other]").waitFor();
     assert.deepEqual(await tones(".payer"),["blue","green"]);
-    assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.310,00 €","422,50 €"]);
-    assert.deepEqual(await el(".expense").evaluateAll(els=>els.map(e=>e.dataset.index)),["0","1","3","2","4","5"]);
+    assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.314,99 €","422,50 €"]);
+    assert.deepEqual(await subtotals(),["1.214,99 €","100,00 €","407,50 €","15,00 €"]);
+    const order = () => el(".expense").evaluateAll(els=>els.map(e=>e.dataset.index));
+    assert.deepEqual(await order(),["6","3","1","0","2","4","5"]);
     for (const width of [980,768,375,320]) {
       await page.setViewportSize({width,height:2700});
       const [a,b] = await el(".payer").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
@@ -209,7 +214,7 @@ const path = require("node:path");
           color:getComputedStyle(e).color, text:e.innerText.trim(),
           fits:e.scrollWidth<=e.clientWidth && e.offsetHeight<44
         })));
-        assert.deepEqual(badges.map(b=>b.text),["Auto","Wohnung","Abo","Familienbedarf","Versicherung","Sonstiges"]);
+        assert.deepEqual(badges.map(b=>b.text),["Abo","Abo","Wohnung","Auto","Familienbedarf","Versicherung","Sonstiges"]);
         assert.equal(new Set(badges.map(b=>b.color)).size,6);
         assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
         assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
@@ -231,8 +236,16 @@ const path = require("node:path");
     await el("[name=payer]").selectOption("1");
     await submit();
     assert.equal(await el(".payer").last().locator(".expense").filter({hasText:"Streaming"}).count(),1);
-    assert.equal(await el(".expense").count(),6);
-    assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.300,00 €","432,50 €"]);
+    assert.deepEqual(await order(),["6","1","0","3","2","4","5"]);
+    assert.deepEqual(await el(".payer-head strong").allTextContents(),["1.304,99 €","432,50 €"]);
+    assert.deepEqual(await subtotals(),["1.204,99 €","100,00 €","417,50 €","15,00 €"]);
+    await el(".expense").filter({hasText:"Streaming"}).click();
+    await el("[name=shared]").selectOption("no");
+    await submit();
+    assert.deepEqual(await order(),["6","1","0","2","4","3","5"]);
+    assert.deepEqual(await subtotals(),["1.204,99 €","100,00 €","407,50 €","25,00 €"]);
+    assert.equal(data.expenses[3].name,"Streaming");
+    assert.equal(data.expenses[3].shared,false);
     assert.deepEqual(errors,[]);
     console.log("OK: Fixkosten je Person, Wechsel der zahlenden Person, sechs Kategorien, Hell/Dunkel, Breiten 980/768/375/320");
   } finally { await browser.close(); }

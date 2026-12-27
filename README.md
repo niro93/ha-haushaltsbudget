@@ -31,6 +31,8 @@ Das Häkchen **Bei der Aufteilung nach Einkommen berücksichtigen** ist anfangs 
 
 Auf breiten Bildschirmen steht die erste Person links und die zweite rechts. Auf schmalen Bildschirmen erscheinen die Listen untereinander. Die Monatssumme jeder Liste zeigt, was die Person vor dem Ausgleich zahlt. Gemeinsame Fixkosten erscheinen einmal bei der zahlenden Person. Änderst du **Wer zahlt?**, wechselt der Posten nach dem Speichern die Liste.
 
+Jede Liste beginnt mit **Gemeinsame Fixkosten**, gefolgt von **Persönliche Fixkosten**. Die beiden Überschriften zeigen jeweils die monatliche Zwischensumme. Innerhalb jedes Abschnitts sind die Posten alphabetisch nach Kategorie und dann nach Bezeichnung geordnet.
+
 Eine Autoversicherung von 1.200 € pro Jahr erfasst du einmal mit dem Betrag `1200,00` und dem Intervall **Jährlich**. Die Ansicht zeigt 100 € pro Monat. Bei **Persönlich** trägt die angegebene Person die Kosten allein. Bei **Gemeinsam** geht der Monatswert in die Aufteilung ein.
 
 Unter **Monatliche Kosten nach Kategorie** siehst du die Summen für Wohnung, Auto je Person, Familienbedarf, Abos, Versicherungen und Sonstiges. Dieselben Symbole und Farben kennzeichnen die Kategorien in der Fixkostenliste. Die Kategorie hat keinen Einfluss auf die Kostenaufteilung.
