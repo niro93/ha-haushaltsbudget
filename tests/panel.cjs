@@ -45,8 +45,20 @@ const path = require("node:path");
     await el("#people").waitFor();
     const roundUp = page.getByRole("switch",{name:"Auf volle Euro aufrunden"});
     assert.equal(await roundUp.isChecked(),false);
-    assert.deepEqual(await el("header button").allTextContents(),["Neu laden"]);
-    assert.equal(await el("#menu").count(),0);
+    assert.deepEqual(await el("header button:visible").allTextContents(),["Neu laden"]);
+    const menu = el("#menu");
+    const setNarrow = narrow => el("haushaltsbudget-panel").evaluate((host,value)=>host.narrow=value,narrow);
+    await page.evaluate(()=>{
+      window.menuToggles = 0;
+      document.addEventListener("hass-toggle-menu",event=>{
+        if(event.composed) window.menuToggles++;
+      });
+    });
+    await page.setViewportSize({width:375,height:850});
+    assert(await menu.isVisible());
+    await setNarrow(false);
+    assert(await menu.isHidden());
+    await page.setViewportSize({width:980,height:850});
     const categoryValues = key => el(key ? '#categories tr:has([data-category="'+key+'"]) td' : "#categories tfoot td")
       .evaluateAll(cells=>cells.map(c=>c.lastChild.textContent.trim().split(/\s/)[0]));
     assert.match(await el("#weighted").innerText(),/mindestens eine Einnahme/);
@@ -243,6 +255,16 @@ const path = require("node:path");
     assert.deepEqual(data,{...beforeRounding,round_up:true});
     for (const width of [980,768,375,320]) {
       await page.setViewportSize({width,height:4000});
+      await setNarrow(width<768);
+      assert.equal(await menu.isVisible(),width<768);
+      if(width<768){
+        const icon = await menu.boundingBox();
+        const title = await el("header h1").boundingBox();
+        assert(icon.x+icon.width<=title.x && icon.y<=title.y && icon.y+icon.height>=title.y+title.height);
+        const before = await page.evaluate(()=>window.menuToggles);
+        await page.getByRole("button",{name:"Menü öffnen"}).click();
+        assert.equal(await page.evaluate(()=>window.menuToggles),before+1);
+      }
       assert(await el("header").evaluate(e=>e.scrollWidth<=e.clientWidth));
       const toggleBox = await roundUp.boundingBox();
       const refreshBox = await el("#refresh").boundingBox();
@@ -296,6 +318,9 @@ const path = require("node:path");
         }
       }
     }
+    await setNarrow(false);
+    assert(await menu.isHidden());
+    await setNarrow(true);
     failSave = true;
     await el(".round-switch").click();
     await el("#round-up:enabled").waitFor();

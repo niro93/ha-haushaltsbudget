@@ -53,6 +53,9 @@ const styles = `
   *{box-sizing:border-box}main{max-width:1040px;margin:auto;padding:20px 20px 60px}
   header,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header{container-type:inline-size;min-height:60px;padding:6px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+  .panel-title{display:flex;align-items:center;gap:4px;flex:1}
+  #menu{display:none;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;margin-left:-8px}
+  :host([narrow="true"]) #menu{display:grid}
   .round-switch{display:flex;align-items:center;gap:8px;min-height:42px;font-size:14px;cursor:pointer}
   #round-up{appearance:none;flex:none;width:38px;height:22px;min-height:0;margin:0;padding:3px;
     background:var(--dim);border:0;border-radius:12px;cursor:pointer}
@@ -62,8 +65,12 @@ const styles = `
   #round-up:focus-visible{outline:2px solid currentColor;outline-offset:3px}
   #round-up:disabled{opacity:.55;cursor:wait}
   @container (max-width:530px){
-    header h1{flex-basis:100%}
+    .panel-title{flex-basis:100%}
     .round-switch{margin-right:auto}
+  }
+  @container (max-width:590px){
+    :host([narrow="true"]) .panel-title{flex-basis:100%}
+    :host([narrow="true"]) .round-switch{margin-right:auto}
   }
   @container (max-width:330px){
     .round-switch{font-size:13px;gap:6px}
@@ -215,6 +222,7 @@ const styles = `
     .item .original small{display:inline;margin-left:6px}.item strong{grid-column:2;grid-row:1}
     .extra>span:last-child{grid-column:3;grid-row:1}td,th{font-size:13px;padding:9px 0 9px 4px}
     header{padding:6px 12px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
+    :host(:not([narrow])) #menu{display:grid}
     .fields{grid-template-columns:1fr}dialog{padding:16px}
   }
 `;
@@ -225,12 +233,21 @@ class BudgetPanel extends HTMLElement {
     this.attachShadow({mode:"open"});
     this.shadowRoot.innerHTML = `<style>${styles}</style>
       <header>
-        <h1>Haushaltsbudget</h1>
+        <div class="panel-title">
+          <button type="button" id="menu" aria-label="Menü öffnen">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </button>
+          <h1>Haushaltsbudget</h1>
+        </div>
         <label class="round-switch"><input type="checkbox" role="switch" id="round-up" disabled>Auf volle Euro aufrunden</label>
         <button id="refresh">Neu laden</button>
       </header>
       <main><p id="error" role="alert"></p><div id="view">Budget wird geladen …</div></main>
       <dialog aria-labelledby="heading"></dialog>`;
+    this.$("#menu").onclick = () => this.dispatchEvent(
+      new CustomEvent("hass-toggle-menu",{bubbles:true, composed:true}));
     this.$("#refresh").onclick = () => this.request();
     this.$("#round-up").onchange = event => {
       const data = {...this.state.data};
@@ -241,6 +258,10 @@ class BudgetPanel extends HTMLElement {
   }
 
   $(query) { return this.shadowRoot.querySelector(query); }
+
+  set narrow(value) {
+    this.setAttribute("narrow", String(value));
+  }
 
   set hass(value) {
     const changed = this._hass?.connection !== value?.connection;
@@ -261,7 +282,7 @@ class BudgetPanel extends HTMLElement {
     const dialog = this.$("dialog");
     const error = this.$(dialog.open ? "#formError" : "#error");
     error.textContent = "";
-    this.shadowRoot.querySelectorAll("button").forEach(b => b.disabled = true);
+    this.shadowRoot.querySelectorAll("button:not(#menu)").forEach(b => b.disabled = true);
     try {
       const response = await this._hass.callWS(data
         ? {type:"haushaltsbudget/save", revision:this.state.revision, data}
@@ -276,7 +297,7 @@ class BudgetPanel extends HTMLElement {
       this.busy = false;
       roundUp.checked = this.state?.data.round_up ?? false;
       roundUp.disabled = !this.state;
-      this.shadowRoot.querySelectorAll("button").forEach(b => b.disabled = false);
+      this.shadowRoot.querySelectorAll("button:not(#menu)").forEach(b => b.disabled = false);
     }
   }
 
