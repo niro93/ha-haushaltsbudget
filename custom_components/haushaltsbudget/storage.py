@@ -1,11 +1,9 @@
-"""Relational gespeicherter Haushalt mit atomarer Umstellung und Versionsprüfung."""
+"""Relational gespeicherter Haushalt mit Versionsprüfung."""
 
 import sqlite3
 from contextlib import closing, contextmanager
-from pathlib import Path
 
 from .budget import empty_budget, validate
-from .migration import read_and_backup, remove_backup
 
 _SCHEMA_VERSION = 1
 _CATEGORIES = {
@@ -19,8 +17,7 @@ class ConflictError(Exception):
 
 
 def _create_tables(db):
-    # Einzelne Statements statt executescript: Die Transaktion muss auch die
-    # Tabellenerstellung, die Kontrolle und das Entfernen der Altdaten umfassen.
+    # Einzelne Statements halten die gesamte Ersteinrichtung in einer Transaktion.
     db.execute("""CREATE TABLE einstellungen (
         id INTEGER PRIMARY KEY CHECK(id=1),
         revision INTEGER NOT NULL CHECK(revision>=0),
@@ -84,7 +81,7 @@ def _read(db):
             )
         ],
     }
-    # NULL kennzeichnet eine in älteren Haushalten nicht gesetzte Option.
+    # NULL kennzeichnet eine nicht gesetzte Option.
     if swapped is not None:
         data["swap_colors"] = bool(swapped)
     if rounding is not None:
@@ -128,68 +125,36 @@ def _write_rows(db, data, previous):
 
 def _verify(db, revision, data):
     """Alle Eingaben einschließlich Reihenfolge und Revision prüfen."""
-    # Bei älteren Ständen kann die leere Liste der Zusatzeinnahmen fehlen.
+    # Die Liste der Zusatzeinnahmen ist optional.
     if _read(db) != (revision, {"extras": [], **data}):
         raise ValueError("Die gespeicherten Haushaltsdaten stimmen nicht mit dem Original überein.")
 
 
-def _initialize(db, path):
-    tables = {row[0] for row in db.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'"
-    )}
-    if tables == {"budget"}:
-        revision, data, backup = read_and_backup(db, path)
-    elif not tables and not db.execute("SELECT 1 FROM sqlite_master").fetchone():
-        revision, data = 0, empty_budget()
-    else:
-        raise ValueError("Unbekanntes Datenbankformat. Keine Daten übernommen.")
-
+def _initialize(db):
+    """Einen neuen Haushalt ausschließlich in einer leeren Datenbank anlegen."""
+    if db.execute("SELECT 1 FROM sqlite_master").fetchone():
+        raise ValueError("Nicht unterstütztes Datenbankformat. Die Datei bleibt unverändert.")
     _create_tables(db)
-    db.execute("INSERT INTO einstellungen VALUES (1,?,?,?)",
-               (revision, data.get("swap_colors"), data.get("round_up")))
-    _write_rows(db, data, {})
-    _verify(db, revision, data)
-    if db.execute("PRAGMA foreign_key_check").fetchone():
-        raise ValueError("Fehlerhafte Zuordnung in den Haushaltsdaten.")
-    if tables:
-        db.execute("DROP TABLE budget")
+    db.execute("INSERT INTO einstellungen (id, revision) VALUES (1, 0)")
+    _write_rows(db, empty_budget(), {})
     db.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
-    return (revision, data, backup) if tables else None
-
-
-def _confirm_migration(path, revision, data):
-    """Den festgeschriebenen Stand unabhängig von der Schreibverbindung lesen."""
-    uri = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as db:
-        db.execute("BEGIN")
-        if (db.execute("PRAGMA user_version").fetchone()[0] != _SCHEMA_VERSION
-                or db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
-                or db.execute("PRAGMA foreign_key_check").fetchone()):
-            raise ValueError("Datenbankprüfung nach der Umstellung fehlgeschlagen.")
-        _verify(db, revision, data)
 
 
 @contextmanager
 def _transaction(path, *, write=False):
-    migration = None
     with closing(sqlite3.connect(path, isolation_level=None)) as db, db:
         db.execute("PRAGMA foreign_keys = ON")
-        # Bei einer Migration die Sperre vor dem Lesen des alten Standes holen.
+        # Bei gleichzeitiger Ersteinrichtung die Version nach dem Sperren erneut prüfen.
         initialize = db.execute("PRAGMA user_version").fetchone()[0] == 0
         db.execute("BEGIN IMMEDIATE" if write or initialize else "BEGIN")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0 and not write:
-            migration = _initialize(db, path)
+            _initialize(db)
         elif version != _SCHEMA_VERSION:
             raise ValueError("Nicht unterstützte Datenbankversion.")
         elif db.execute("SELECT 1 FROM sqlite_master WHERE name='budget'").fetchone():
             raise ValueError("Alte und neue Budgettabellen gleichzeitig vorhanden.")
         yield db
-    # Erst nach erfolgreichem COMMIT und Schließen der Verbindung aufräumen.
-    if migration is not None:
-        revision, data, backup = migration
-        _confirm_migration(path, revision, data)
-        remove_backup(backup)
 
 
 def load(path):

@@ -40,7 +40,7 @@ async def async_setup_entry(hass, entry):
     await panel_custom.async_register_panel(
         hass, frontend_url_path=DOMAIN, webcomponent_name="haushaltsbudget-panel",
         sidebar_title="Haushaltsbudget", sidebar_icon="mdi:wallet-outline",
-        module_url=f"{URL}?v=1.1.0", require_admin=True, embed_iframe=False,
+        module_url=f"{URL}?v=1.1.1", require_admin=True, embed_iframe=False,
     )
     hass.data[DOMAIN] = path
     return True

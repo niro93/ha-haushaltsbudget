@@ -12,14 +12,12 @@ import sys
 import tempfile
 from types import ModuleType, SimpleNamespace
 import unittest
-from unittest.mock import patch
 
 # Lokale Module ohne die HA-Initialisierung laden.
 pkg = ModuleType("local_budget")
 pkg.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components" / "haushaltsbudget")]
 sys.modules[pkg.__name__] = pkg
 
-from local_budget import migration, storage
 from local_budget.budget import CATEGORIES, calculate, empty_budget
 from local_budget.storage import ConflictError, load, save
 from local_budget.backup import (
@@ -285,12 +283,11 @@ class BudgetTest(unittest.TestCase):
                 calculate(dict(self.data,expenses=[item]))
 
 
-class MigrationTest(unittest.TestCase):
+class RelationalStorageTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "haushaltsbudget.sqlite3"
-        self.backup = self.path.with_name("haushaltsbudget.vor-1.1.0.sqlite3")
         self.data = {
             "names": ["Jörg", "Zoë"], "income": [322145, 172301],
             "expenses": [
@@ -305,30 +302,15 @@ class MigrationTest(unittest.TestCase):
         }
         self.data["expenses"].append(self.data["expenses"][1].copy())
 
-    def legacy(self, data, revision=42):
-        with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("""CREATE TABLE budget (
-                id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
-                data TEXT NOT NULL)""")
-            db.execute("INSERT INTO budget VALUES (1,?,?)",
-                       (revision, json.dumps(data, ensure_ascii=False)))
+    def create_household(self):
+        rev, _ = load(self.path)
+        return save(self.path, rev, self.data)
 
-    def assert_legacy(self, path, data, revision=42):
-        with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (0,))
-            self.assertEqual(db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            ).fetchall(), [("budget",)])
-            row = db.execute("SELECT revision, data FROM budget WHERE id=1").fetchone()
-            self.assertEqual((row[0], json.loads(row[1])), (revision, data))
-
-    def test_migration_and_later_edits(self):
-        self.legacy(self.data)
+    def test_relational_storage_and_later_edits(self):
+        self.create_household()
         rev, data = load(self.path)
-        self.assertEqual((rev, data), (42, self.data))
+        self.assertEqual((rev, data), (1, self.data))
         self.assertEqual(calculate(data), calculate(self.data))
-        self.assertFalse(self.backup.exists())
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (1,))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
@@ -349,154 +331,54 @@ class MigrationTest(unittest.TestCase):
         data["income"][1] = 0
         data["names"][1] = "Sam"
         del data["round_up"]
-        self.assertEqual(save(self.path, rev, data), 43)
+        self.assertEqual(save(self.path, rev, data), 2)
         with self.assertRaises(ConflictError):
-            save(self.path, 42, self.data)
-        self.assertEqual(load(self.path), (43, data))
+            save(self.path, 1, self.data)
+        self.assertEqual(load(self.path), (2, data))
         self.assertEqual(list(self.path.parent.glob("*.sqlite3")), [self.path])
 
-    def test_new_and_older_optional_fields(self):
-        self.assertEqual(load(self.path), (0, empty_budget()))
-        self.assertFalse(self.backup.exists())
-        self.path = self.path.with_name("old.sqlite3")
-        old = dict(names=["A","B"], income=[0,0], expenses=[], swap_colors=False)
-        self.legacy(old, 0)
-        self.assertEqual(load(self.path), (0, dict(old, extras=[])))
-
-    def test_backup_failure_keeps_original(self):
-        self.legacy(self.data)
-        with patch.object(migration, "_backup", side_effect=OSError("Kein Speicherplatz")):
-            with self.assertRaises(OSError):
-                load(self.path)
-        self.assert_legacy(self.path, self.data)
-        with patch.object(migration, "_matches_backup", return_value=False):
-            with self.assertRaises(ValueError):
-                load(self.path)
-        self.assert_legacy(self.path, self.data)
-        self.assertEqual(load(self.path), (42, self.data))
-
-    def test_mismatch_and_retry(self):
-        self.legacy(self.data)
-        with patch.object(storage, "_read", return_value=(42, empty_budget())):
-            with self.assertRaisesRegex(ValueError, "Original"):
-                load(self.path)
-        self.assert_legacy(self.path, self.data)
-        self.assert_legacy(self.backup, self.data)
-        self.assertEqual(load(self.path), (42, self.data))
-        self.assertEqual(len(list(self.path.parent.glob("*.sqlite3"))), 2)
-
-    def test_interruption_even_after_dropping_old_table(self):
-        self.legacy(self.data)
-        original = storage._initialize
-
-        def interrupted(db, path):
-            original(db, path)
-            raise sqlite3.OperationalError("Unterbrechung vor COMMIT")
-
-        with patch.object(storage, "_initialize", interrupted):
-            with self.assertRaises(sqlite3.OperationalError):
-                load(self.path)
-        self.assert_legacy(self.path, self.data)
-        self.assert_legacy(self.backup, self.data)
-
-    def test_restore_does_not_overwrite_backup(self):
-        self.legacy(self.data)
-        shutil.copyfile(self.path, self.backup)
-        newer = dict(self.data, income=[1, 2])
+    def test_unsupported_format_stays_untouched(self):
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("UPDATE budget SET revision=43, data=?", (json.dumps(newer),))
-        self.assertEqual(load(self.path), (43, newer))
-        self.assert_legacy(self.backup, self.data)
-        self.assertFalse(self.path.with_name("haushaltsbudget.vor-1.1.0-1.sqlite3").exists())
-
-    def test_backup_kept_until_successful_reopen(self):
-        self.legacy(self.data)
-
-        def verify_after_commit(path, revision, data):
-            self.assert_legacy(self.backup, self.data)
-            with closing(sqlite3.connect(path)) as db:
-                self.assertEqual(storage._read(db), (revision, data))
-            raise sqlite3.OperationalError("Prüfung unterbrochen")
-
-        with patch.object(storage, "_confirm_migration", verify_after_commit):
-            with self.assertRaises(sqlite3.OperationalError):
-                load(self.path)
-        self.assert_legacy(self.backup, self.data)
-        self.assertEqual(load(self.path), (42, self.data))
-        self.assert_legacy(self.backup, self.data)
-
-    def test_cleanup_error_does_not_block_migrated_household(self):
-        self.legacy(self.data)
-        with patch.object(Path, "unlink", side_effect=PermissionError("Datei gesperrt")):
-            with self.assertLogs(migration.__name__, level="WARNING"):
-                self.assertEqual(load(self.path), (42, self.data))
-        self.assert_legacy(self.backup, self.data)
-        self.assertEqual(load(self.path), (42, self.data))
-
-    def test_invalid_budget_is_not_reset(self):
-        invalid = dict(self.data, expenses=[expense(-1)])
-        self.legacy(invalid)
-        with self.assertRaises(ValueError):
-            load(self.path)
-        self.assert_legacy(self.path, invalid)
-
-    def test_missing_or_unreadable_legacy_row_is_not_replaced(self):
-        self.legacy(self.data)
-        with closing(sqlite3.connect(self.path)) as db:
-            db.execute("UPDATE budget SET data='{'")
-            db.commit()
-            with self.assertRaises(ValueError):
-                load(self.path)
-            self.assertEqual(db.execute("SELECT data FROM budget").fetchall(), [("{",)])
-            db.execute("DELETE FROM budget")
-            db.commit()
-            with self.assertRaises(ValueError):
-                load(self.path)
-            self.assertEqual(db.execute("SELECT * FROM budget").fetchall(), [])
-
-    def test_mixed_versions_preserve_both_tables(self):
-        self.legacy(self.data)
-        load(self.path)
-        self.legacy(empty_budget(), 0)
+            db.execute("CREATE TABLE budget (id INTEGER PRIMARY KEY, revision INTEGER, data TEXT)")
+            db.execute("INSERT INTO budget VALUES (1, 42, ?)", (json.dumps(self.data),))
+        original = self.path.read_bytes()
         with self.assertRaises(ValueError):
             load(self.path)
         with self.assertRaises(ValueError):
             save(self.path, 42, empty_budget())
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_mixed_versions_preserve_both_tables(self):
+        self.create_household()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("CREATE TABLE budget (revision INTEGER)")
+            db.execute("INSERT INTO budget VALUES (0)")
+        with self.assertRaises(ValueError):
+            load(self.path)
+        with self.assertRaises(ValueError):
+            save(self.path, 1, empty_budget())
         with closing(sqlite3.connect(self.path)) as db:
-            self.assertEqual(db.execute("SELECT revision FROM einstellungen").fetchone(), (42,))
+            self.assertEqual(db.execute("SELECT revision FROM einstellungen").fetchone(), (1,))
             self.assertEqual(db.execute("SELECT revision FROM budget").fetchone(), (0,))
 
     def test_unknown_database_version_is_not_reset(self):
-        self.legacy(self.data)
+        self.create_household()
         with closing(sqlite3.connect(self.path)) as db:
             db.execute("PRAGMA user_version=99")
+        original = self.path.read_bytes()
         with self.assertRaises(ValueError):
             load(self.path)
-        with closing(sqlite3.connect(self.path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (99,))
-            self.assertEqual(db.execute("SELECT revision FROM budget").fetchone(), (42,))
-
-    def test_uncheckpointed_wal_is_in_backup(self):
-        self.legacy(self.data)
-        with closing(sqlite3.connect(self.path)) as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.execute("UPDATE budget SET revision=73")
-            db.commit()
-            with patch.object(storage, "remove_backup") as cleanup:
-                self.assertEqual(load(self.path), (73, self.data))
-                cleanup.assert_called_once()
-        self.assert_legacy(self.backup, self.data, 73)
+        self.assertEqual(self.path.read_bytes(), original)
 
     def test_concurrent_first_open(self):
-        self.legacy(self.data)
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(load, [self.path, self.path]))
-        self.assertEqual(results, [(42, self.data)] * 2)
+        self.assertEqual(results, [(0, empty_budget())] * 2)
         self.assertEqual(list(self.path.parent.glob("*.sqlite3")), [self.path])
 
     def test_failed_edit_rolls_back_all_tables(self):
-        self.legacy(self.data)
-        load(self.path)
+        self.create_household()
         changed = deepcopy(self.data)
         changed["names"][0] = "Alex"
         changed["expenses"].clear()
@@ -505,8 +387,8 @@ class MigrationTest(unittest.TestCase):
             db.execute("""CREATE TRIGGER fail_write BEFORE INSERT ON einnahmen
                 BEGIN SELECT RAISE(ABORT, 'Schreibfehler'); END""")
         with self.assertRaises(sqlite3.IntegrityError):
-            save(self.path, 42, changed)
-        self.assertEqual(load(self.path), (42, self.data))
+            save(self.path, 1, changed)
+        self.assertEqual(load(self.path), (1, self.data))
 
 
 if __name__ == "__main__":

@@ -69,15 +69,9 @@ Wählt ein Modell, um die Berechnung für beide Personen zu sehen. Die Ansicht s
 
 Die Zeile **Ausgleich** zeigt, wie die Überweisung die Kosten verändert. Wer Geld erhält, sieht einen Abzug, wer überweist, einen Zuschlag. **Eigene Kosten danach** enthält die gezahlten Fixkosten einschließlich dieser Änderung. **Frei verfügbar** zeigt, wie viel vom Einkommen bleibt. Die Kategorien darunter zeigen weiterhin die ursprünglich gezahlten Beträge.
 
-## Update auf 1.1.0
+## Kompatibilität
 
-Vor dem Update empfiehlt sich ein aktuelles Home-Assistant-Backup inklusive der Home-Assistant-Konfiguration. Installiert das Update und startet Home Assistant neu. Die Integration übernimmt den bisherigen Haushalt beim ersten Laden automatisch. Ihr müsst die Integration nicht neu einrichten und keine Daten erneut eingeben.
-
-1. Die Integration prüft den bisherigen Stand und legt im Konfigurationsordner eine temporäre Kopie namens `haushaltsbudget.vor-1.1.0.sqlite3` an. Bei Bedarf erhält die Kopie einen nummerierten Dateinamen.
-2. Sie überträgt die Daten in fünf Tabellen. Vor dem Speichern vergleicht sie die Eingaben, die Reihenfolge der Posten, die Einstellungen und die Revisionsnummer mit dem bisherigen Stand. Scheitert die Übertragung, macht SQLite die Änderungen rückgängig.
-3. Nach dem Speichern öffnet die Integration die Datenbank erneut und prüft die Daten und ihre Zuordnungen. Erst dann löscht sie die in diesem Durchlauf erstellte Kopie. Bei einem Abbruch oder einer fehlgeschlagenen Prüfung bleibt eine angelegte Sicherung erhalten. Bereits vorhandene Sicherungen werden weder überschrieben noch gelöscht.
-
-Falls die Umstellung fehlschlägt, bewahrt die Datenbank und die Sicherung auf. Prüft das Home-Assistant-Protokoll, die Schreibrechte und den freien Speicher im Konfigurationsordner. Die Integration versucht die Einrichtung erneut. Für einen Wechsel zurück zu 1.0.0 benötigt ihr den Datenstand vor dem Update. Version 1.0.0 kann die neuen Tabellen nicht lesen.
+Ab Version 1.1.1 verwendet die Integration ausschließlich das Datenbankformat von 1.1.0. Wer noch einen Haushalt aus Version 1.0.0 oder älter hat, installiert zuerst [Version 1.1.0](https://github.com/niro93/ha-haushaltsbudget/releases/tag/1.1.0), startet Home Assistant neu und prüft die übernommenen Daten. Bei einer Neuinstallation oder einem bereits auf 1.1.0 aktualisierten Haushalt entfällt dieser Schritt.
 
 ## Lokale Daten und Sicherung
 
