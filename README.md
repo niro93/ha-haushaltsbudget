@@ -69,9 +69,29 @@ Wählt ein Modell, um die Berechnung für beide Personen zu sehen. Die Ansicht s
 
 Die Zeile **Ausgleich** zeigt, wie die Überweisung die Kosten verändert. Wer Geld erhält, sieht einen Abzug, wer überweist, einen Zuschlag. **Eigene Kosten danach** enthält die gezahlten Fixkosten einschließlich dieser Änderung. **Frei verfügbar** zeigt, wie viel vom Einkommen bleibt. Die Kategorien darunter zeigen weiterhin die ursprünglich gezahlten Beträge.
 
+## Update auf 1.1.0
+
+Vor dem Update empfiehlt sich ein aktuelles Home-Assistant-Backup inklusive der Home-Assistant-Konfiguration. Installiert das Update und startet Home Assistant neu. Die Integration übernimmt den bisherigen Haushalt beim ersten Laden automatisch. Ihr müsst die Integration nicht neu einrichten und keine Daten erneut eingeben.
+
+1. Die Integration prüft den bisherigen Stand und legt im Konfigurationsordner eine temporäre Kopie namens `haushaltsbudget.vor-1.1.0.sqlite3` an. Bei Bedarf erhält die Kopie einen nummerierten Dateinamen.
+2. Sie überträgt die Daten in fünf Tabellen. Vor dem Speichern vergleicht sie die Eingaben, die Reihenfolge der Posten, die Einstellungen und die Revisionsnummer mit dem bisherigen Stand. Scheitert die Übertragung, macht SQLite die Änderungen rückgängig.
+3. Nach dem Speichern öffnet die Integration die Datenbank erneut und prüft die Daten und ihre Zuordnungen. Erst dann löscht sie die in diesem Durchlauf erstellte Kopie. Bei einem Abbruch oder einer fehlgeschlagenen Prüfung bleibt eine angelegte Sicherung erhalten. Bereits vorhandene Sicherungen werden weder überschrieben noch gelöscht.
+
+Falls die Umstellung fehlschlägt, bewahrt die Datenbank und die Sicherung auf. Prüft das Home-Assistant-Protokoll, die Schreibrechte und den freien Speicher im Konfigurationsordner. Die Integration versucht die Einrichtung erneut. Für einen Wechsel zurück zu 1.0.0 benötigt ihr den Datenstand vor dem Update. Version 1.0.0 kann die neuen Tabellen nicht lesen.
+
 ## Lokale Daten und Sicherung
 
 Die Integration speichert den aktuellen Stand in `haushaltsbudget.sqlite3` direkt im Home-Assistant-Konfigurationsordner. Die Datei enthält die Daten im Klartext. Sie bleibt auch nach dem Entfernen der Integration erhalten. Schütze den Zugriff auf Konfigurationsdateien und Backups entsprechend. Die Integration liest keine anderen HA-Entitäten aus und veröffentlicht keine Gehälter als Sensoren.
+
+| Tabelle | Inhalt |
+| --- | --- |
+| `personen` | Namen und monatliche Nettogehälter |
+| `fixkosten` | Ein Posten pro Zeile mit Betrag, Intervall, zahlender Person, Kostenart und Kategorie |
+| `einnahmen` | Weitere Einnahmen mit Betrag, Intervall, Empfänger und Berücksichtigung bei der Einkommensquote |
+| `kategorien` | Zuordnung der gespeicherten Kürzel zu den Kategorienamen |
+| `einstellungen` | Revisionsnummer, Farbzuordnung und Rundungseinstellung |
+
+Die Datenbank speichert Geldbeträge in Cent und Zahlungsintervalle in Monaten. Das Dashboard berechnet die monatlichen Anteile und den Ausgleich beim Laden. Bearbeitet die Daten über das Dashboard, damit die Revisionsprüfung Änderungen von anderen Geräten erkennt.
 
 Sichere die **Home-Assistant-Konfiguration** mit. Die gesonderte Auswahl für die HA-Verlaufsdatenbank betrifft die Recorder-Datei. Während einer von Home Assistant angekündigten Sicherung pausieren Datenbankzugriffe. Falls dann beim Speichern ein Hinweis erscheint, speichere anschließend erneut. Ein Backup ist erst nach der Einrichtung und dem Eintragen der Daten für die Wiederherstellung dieses Stands geeignet.
 
