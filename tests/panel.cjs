@@ -107,11 +107,12 @@ const path = require("node:path");
     assert.match(await el(".summary").first().innerText(),/Nettoeinkommen gesamt\s+5\.250,00/);
     assert.deepEqual(await tones("#weighted .remaining"),["blue","green"]);
     assert.deepEqual(await tones("#equal .transfer .person"),["green","blue"]);
-    assert.deepEqual(await tones(".item"),["green","blue","blue"]);
+    assert.deepEqual(await tones(".expense"),["blue","blue"]);
+    assert.deepEqual(await tones(".extra"),["green"]);
     assert.deepEqual(await tones(".before span"),["blue","green"]);
     assert.deepEqual(await tones("section:has(> #categories) > table th[data-tone]"),["blue","green"]);
     const sample = JSON.parse(JSON.stringify(data));
-    for(const width of [980,375,320]){
+    for(const width of [1480,1200,980,375,320]){
       await page.setViewportSize({width,height:width<500?2040:1650});
       assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
       for (const [mode,amounts] of Object.entries({
@@ -141,7 +142,8 @@ const path = require("node:path");
     await el("#swap").click();
     await submit();
     assert.deepEqual(data,{...JSON.parse(original),swap_colors:true});
-    assert.deepEqual(await tones(".item"),["blue","green","green"]);
+    assert.deepEqual(await tones(".expense"),["green","green"]);
+    assert.deepEqual(await tones(".extra"),["blue"]);
     assert.deepEqual(await tones("#weighted .remaining"),["green","blue"]);
     assert.deepEqual(await tones("#equal .transfer .person"),["blue","green"]);
     await el("#people").click();
@@ -253,7 +255,7 @@ const path = require("node:path");
     assert.match(await el("output").innerText(),/4,99/);
     await submit();
     assert.deepEqual(data,{...beforeRounding,round_up:true});
-    for (const width of [980,768,375,320]) {
+    for (const width of [1680,1480,1200,980,968,967,768,375,320]) {
       await page.setViewportSize({width,height:4000});
       await setNarrow(width<768);
       assert.equal(await menu.isVisible(),width<768);
@@ -274,12 +276,20 @@ const path = require("node:path");
       const toggleBox = await roundUp.boundingBox();
       const refreshBox = await el("#refresh").boundingBox();
       assert(toggleBox.x+toggleBox.width<=refreshBox.x && Math.abs(toggleBox.y-refreshBox.y)<15);
-      const layout = await el("#view > *").evaluateAll(blocks=>blocks.map(block=>({
+      const layout = await el("#view .summaries, #view section").evaluateAll(blocks=>blocks.map(block=>({
         label:block.querySelector("h2")?.textContent.split(" · ")[0] ?? block.querySelectorAll(".summary").length,
-        top:block.getBoundingClientRect().top, bottom:block.getBoundingClientRect().bottom
+        ...block.getBoundingClientRect().toJSON()
       })));
-      assert.deepEqual(layout.map(b=>b.label),[4,"Einnahmen","Wer zahlt was?","Fixkosten pro Monat","Monatlicher Ausgleich"]);
-      assert(layout.every((b,i)=>!i || b.top>=layout[i-1].bottom));
+      assert.deepEqual(layout.map(b=>b.label),[4,"Fixkosten pro Monat","Einnahmen","Monatlicher Ausgleich","Wer zahlt was?"]);
+      const [cards,fixed,income,compare,payments] = layout;
+      assert(fixed.top>=cards.bottom && fixed.left===cards.left && income.right===cards.right);
+      if(width>=968){
+        assert(fixed.top===income.top && fixed.right<income.left);
+      } else {
+        assert(income.top>fixed.bottom && fixed.left===income.left);
+      }
+      assert(income.bottom<compare.top && compare.bottom<payments.top);
+      assert([compare,payments].every(b=>b.left===income.left && b.width===income.width));
       const [a,b] = await el(".payer").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
       assert(width>=768 ? a.right<=b.left && a.top===b.top : a.bottom<=b.top && a.left===b.left);
       for (const dark of [false,true]) {
@@ -295,7 +305,8 @@ const path = require("node:path");
         assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
         assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
         // Auf schmalen Geräten ist der Tabellenkopf nur für Screenreader vorhanden.
-        const visibleRows=width<600 ? "#categories tbody tr, #categories tfoot tr" : "#categories tr";
+        const compact = (await el("#categories").boundingBox()).width<=560;
+        const visibleRows=compact ? "#categories tbody tr, #categories tfoot tr" : "#categories tr";
         assert(await el(visibleRows).evaluateAll(rows=>rows.every(row=>{
           const box=row.getBoundingClientRect();
           return row.scrollWidth<=row.clientWidth+1 && [...row.cells].every(cell=>{
@@ -303,11 +314,11 @@ const path = require("node:path");
             return rect.left>=box.left-1 && rect.right<=box.right+1 && cell.scrollWidth<=cell.clientWidth+1;
           });
         })));
-        assert.equal(await el("#categories tbody td small").first().isVisible(),width<600);
-        if (process.env.PREVIEW && [375,980].includes(width)) {
+        assert.equal(await el("#categories tbody td small").first().isVisible(),compact);
+        if (process.env.PREVIEW && [375,980,1200,1480].includes(width)) {
           const height=await el("haushaltsbudget-panel").evaluate(e=>{
             e.scrollTop=0;
-            return Math.ceil(e.shadowRoot.querySelector("main section:last-child").getBoundingClientRect().bottom)+20;
+            return Math.ceil(e.shadowRoot.querySelector(".dashboard").getBoundingClientRect().bottom)+20;
           });
           await page.screenshot({path:path.join(process.env.PREVIEW,"budget"+width+(dark?"-dark":"")+".png"),
             clip:{x:0,y:0,width,height}});
@@ -323,9 +334,30 @@ const path = require("node:path");
         }
       }
     }
+    // Eine geöffnete Seitenleiste verkleinert die Panelbreite bei gleicher Fensterbreite.
     await setNarrow(false);
     assert(await menu.isHidden());
+    await el("#categories summary").click();
+    const sidebar = open => page.evaluate(on=>document.body.style.marginLeft=on?"256px":"0",open);
+    const twoColumns = () => el(".dashboard").evaluate(e=>
+      e.firstElementChild.getBoundingClientRect().right<=e.lastElementChild.getBoundingClientRect().left);
+    await page.setViewportSize({width:1180,height:900});
+    assert(await twoColumns());
+    await sidebar(true);
+    assert.equal(await twoColumns(),false);
+    await page.setViewportSize({width:2560,height:1440});
+    assert(await twoColumns());
+    assert(await el(".columns").isVisible());
+    assert(await el(".payer-grid").evaluate(e=>e.children[0].offsetTop===e.children[1].offsetTop));
+    await el("haushaltsbudget-panel").evaluate(e=>e.scrollTop=0);
+    assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
+    if(process.env.PREVIEW){
+      await el("haushaltsbudget-panel").screenshot({path:path.join(process.env.PREVIEW,"budget-wqhd-dark.png")});
+    }
+    await sidebar(false);
+    await page.setViewportSize({width:320,height:4000});
     await setNarrow(true);
+    await el("#categories summary").click();
     failSave = true;
     await el(".round-switch").click();
     await el("#round-up:enabled").waitFor();
@@ -357,6 +389,6 @@ const path = require("node:path");
     assert.equal(data.expenses[3].name,"Streaming");
     assert.equal(data.expenses[3].shared,false);
     assert.deepEqual(errors,[]);
-    console.log("OK: Kopfzeile, Fixkosten je Person, Kategorietabelle mit Summen, Hell/Dunkel, Breiten 980/768/375/320");
+    console.log("OK: Kopfzeile, Spalten und Reihenfolge, Fixkosten je Person, Kategorietabelle, Hell/Dunkel, 320 px bis WQHD mit Seitenleiste");
   } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

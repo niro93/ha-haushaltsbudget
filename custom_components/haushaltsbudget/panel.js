@@ -50,7 +50,7 @@ const styles = `
   .person{color:var(--ink);font-weight:600}
   .marked::before{content:"";display:inline-block;width:9px;height:9px;background:var(--dot);
     border-radius:50%;vertical-align:1px;margin-right:6px}
-  *{box-sizing:border-box}main{max-width:1040px;margin:auto;padding:20px 20px 60px}
+  *{box-sizing:border-box}main{max-width:1840px;margin:auto;padding:20px 20px 60px}
   header,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header{container-type:inline-size;min-height:60px;padding:6px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
   @media(min-width:621px){
@@ -87,8 +87,16 @@ const styles = `
   button.primary{background:var(--accent);color:var(--text-primary-color,#fff);border-color:transparent}
   button:disabled{opacity:.55;cursor:wait}
   section,.summary{padding:20px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
-  section{margin-top:16px}#view{container-type:inline-size}
-  .summaries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  #view,section{container-type:inline-size}
+  .dashboard,.overview{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+  .dashboard{margin-top:16px}
+  @container (min-width:928px){
+    .dashboard{grid-template-columns:minmax(552px,1fr) minmax(0,1fr)}
+  }
+  @container (min-width:928px) and (max-width:1300px){
+    section{padding:16px}
+  }
+  .summaries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
   .summary{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:16px}
   @container (max-width:815px){
     .summaries{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -104,7 +112,6 @@ const styles = `
   th[data-tone]{background:var(--tint);color:var(--ink);font-weight:600;border-radius:10px 10px 0 0}
   td[data-tone]{background:color-mix(in srgb,var(--tint) 48%,var(--paper));color:var(--ink)}
   table:not(.breakdown) tbody tr:last-child td[data-tone]{font-weight:600}
-  .compare{container-type:inline-size}
   .model,.columns,.before{display:grid;grid-template-columns:1.35fr 1.15fr 1fr 1fr;gap:12px;align-items:center}
   .model{padding:14px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
   .columns{padding:14px 0 8px;color:var(--dim);font-size:14px}
@@ -138,8 +145,8 @@ const styles = `
   .item>span:first-child::before{content:"";position:absolute;inset:2px auto 2px 0;
     width:4px;border-radius:4px;background:var(--dot)}
   .item>span:last-child{text-align:center}.item .original{text-align:right}
-  .payer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
-    gap:22px;margin-top:16px}
+  .payer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));
+    gap:16px;margin-top:16px}
   .payer{min-width:0;container-type:inline-size}
   .payer-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
     background:var(--tint);color:var(--ink);border-radius:12px;padding:12px 14px;gap:8px}
@@ -182,6 +189,10 @@ const styles = `
     .payer-head{padding:10px}.payer-head strong{font-size:18px}
     .item.expense{gap:7px 5px}
   }
+  @container (max-width:300px){
+    .expense-group h4{font-size:13px;padding:8px}
+    .item.expense{font-size:14px}
+  }
   details{margin-top:12px}summary{cursor:pointer;min-height:35px;padding-top:6px}
   #categories{container-type:inline-size}
   .breakdown tr>:first-child{width:34%}
@@ -216,14 +227,17 @@ const styles = `
   .check input{width:20px;height:20px;min-height:20px;flex-shrink:0;accent-color:var(--accent)}
   .danger,[role=alert]{color:var(--error-color,#b22222)}.danger{margin-right:auto}
   [role=alert]:not(:empty){padding:12px 0}
+  @container (max-width:500px){
+    .actions button{padding:8px 11px;font-size:14px}
+    .extra{grid-template-columns:minmax(0,1fr) auto 16px;gap:4px 7px}
+    .extra .original{grid-row:2;grid-column:1/3;text-align:left;font-size:13px;color:var(--dim);padding-left:13px}
+    .extra .original small{display:inline;margin-left:6px}.extra strong{grid-column:2;grid-row:1}
+    .extra>span:last-child{grid-column:3;grid-row:1}td,th{font-size:13px;padding:9px 0 9px 4px}
+  }
   @media(max-width:620px){
     main{padding:12px 10px 48px}section,.summary{padding:13px}
     .summary strong{font-size:clamp(16px,4.7vw,22px)}
     .summary span{font-size:13px}
-    .item{grid-template-columns:minmax(0,1fr) auto 16px;gap:4px 7px}
-    .item .original{grid-row:2;grid-column:1/3;text-align:left;font-size:13px;color:var(--dim);padding-left:13px}
-    .item .original small{display:inline;margin-left:6px}.item strong{grid-column:2;grid-row:1}
-    .extra>span:last-child{grid-column:3;grid-row:1}td,th{font-size:13px;padding:9px 0 9px 4px}
     header{padding:6px 12px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
     :host(:not([narrow])) #menu{display:grid}
     .fields{grid-template-columns:1fr}dialog{padding:16px}
@@ -364,67 +378,71 @@ class BudgetPanel extends HTMLElement {
         ${summary("Gemeinsame Fixkosten",r.shared)}
         ${r.income ? summary("Frei verfügbar",r.free) : summary("Persönliche Fixkosten",r.cost-r.shared)}
       </div>
-      <section>
-        <div class="row"><h2>Einnahmen · ${euro(r.income)}</h2>
-          <div class="actions"><button id="people">Namen und Gehälter</button><button id="extra">+ Einnahme</button></div>
-        </div>
-        ${extras.length ? `<table>${head}<tbody>${row("Nettogehalt",d.income)}</tbody></table>
-        <div class="items">${extras.map((x,i)=>`
-          <button class="item extra" data-index="${i}" data-tone="${color(x.recipient)}">
-            <span>${esc(x.name)}<small>${person(x.recipient)} · ${x.include?"Zählt für die Einkommensquote":"Ohne Einfluss auf die Einkommensquote"}</small></span>
-            <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
-            <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span>›</span>
-          </button>`).join("")}</div>` : ""}
-      </section>
-      <section>
-        <h2>Wer zahlt was?</h2>
-        <table>${head}<tbody>${row("Einnahmen gesamt",r.earnings)}
-          ${extras.some(x=>!x.include) ? row("Für die Quote berücksichtigt",r.basis) : ""}
-          ${row("Persönliche Fixkosten",r.personal)}
-          ${row("Gemeinsame Fixkosten",r.paid)}
-          ${row("<strong>Zahlt insgesamt</strong>",r.billed)}
-        </tbody></table>
-        <details id="shares" ${sharesOpen?"open":""}><summary>Kosten nach dem Ausgleich</summary>
-          <table>${head}<tbody>${row("50:50",r.equal.cost)}
-            ${r.weighted ? row("Nach Einkommen",r.weighted.cost) : ""}
-            ${row("Gleich viel übrig",r.balanced.cost)}
-          </tbody></table>
-          <small>Ein negativer Betrag bedeutet, dass die Person mehr erhält, als sie an Fixkosten zahlt.</small>
-        </details>
-        <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
-          <table class="breakdown" aria-label="Monatliche Fixkosten vor dem Ausgleich">
-            <thead><tr><th scope="col">Kategorie</th>${personHeaders}<th scope="col">Gesamt</th></tr></thead>
-            <tbody>${Object.entries(r.by_category).map(([key,amounts])=>
-              categoryRow(badge(key, {subscription:"Abos",insurance:"Versicherungen"}[key]),amounts)
-            ).join("")}</tbody>
-            <tfoot>${categoryRow("Summe",r.billed)}</tfoot>
-          </table>
-        </details>
-      </section>
-      <section>
-        <h2>Fixkosten pro Monat</h2>
-        <div class="payer-grid">${names.map((name,i)=>`
-          <article class="payer" data-tone="${color(i)}" aria-labelledby="payer-${i}">
-            <div class="payer-head">
-              <div><h3 class="marked" id="payer-${i}">${name} zahlt</h3>
-                <strong>${euro(r.billed[i])}</strong></div>
-              <button class="add-expense" data-payer="${i}" aria-label="Posten für ${name} hinzufügen">+ Posten</button>
+      <div class="dashboard">
+        <section>
+          <h2>Fixkosten pro Monat</h2>
+          <div class="payer-grid">${names.map((name,i)=>`
+            <article class="payer" data-tone="${color(i)}" aria-labelledby="payer-${i}">
+              <div class="payer-head">
+                <div><h3 class="marked" id="payer-${i}">${name} zahlt</h3>
+                  <strong>${euro(r.billed[i])}</strong></div>
+                <button class="add-expense" data-payer="${i}" aria-label="Posten für ${name} hinzufügen">+ Posten</button>
+              </div>
+              ${expenseGroup(expensesByPayer[i].shared,"Gemeinsame Fixkosten",r.paid[i])}
+              ${expenseGroup(expensesByPayer[i].personal,"Persönliche Fixkosten",r.personal[i])}
+            </article>`).join("")}</div>
+        </section>
+        <div class="overview">
+          <section>
+            <div class="row"><h2>Einnahmen · ${euro(r.income)}</h2>
+              <div class="actions"><button id="people">Namen und Gehälter</button><button id="extra">+ Einnahme</button></div>
             </div>
-            ${expenseGroup(expensesByPayer[i].shared,"Gemeinsame Fixkosten",r.paid[i])}
-            ${expenseGroup(expensesByPayer[i].personal,"Persönliche Fixkosten",r.personal[i])}
-          </article>`).join("")}</div>
-      </section>
-      <section class="compare" aria-live="polite">
-        <h2>Monatlicher Ausgleich</h2>
-        <div class="columns"><span>Aufteilung</span><span>Überweisung</span>
-          ${names.map((name,i)=>`<span class="person marked" data-tone="${color(i)}">Übrig für ${name}</span>`).join("")}</div>
-        ${model("equal","50:50","Gemeinsame Kosten je zur Hälfte")}
-        ${model("weighted","Nach Einkommen",`${person(0)} ${percent[0]} · ${person(1)} ${percent[1]}`)}
-        ${model("balanced","Gleich viel übrig","Alle Einnahmen und Fixkosten")}
-        <div class="before"><strong>Vor der Überweisung</strong>
-          ${names.map((name,i)=>`<span data-tone="${color(i)}">${name} <strong class="${r.before[i]<0?"negative":""}">${euro(r.before[i])}</strong></span>`).join("")}
+            ${extras.length ? `<table>${head}<tbody>${row("Nettogehalt",d.income)}</tbody></table>
+            <div class="items">${extras.map((x,i)=>`
+              <button class="item extra" data-index="${i}" data-tone="${color(x.recipient)}">
+                <span>${esc(x.name)}<small>${person(x.recipient)} · ${x.include?"Zählt für die Einkommensquote":"Ohne Einfluss auf die Einkommensquote"}</small></span>
+                <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
+                <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span>›</span>
+              </button>`).join("")}</div>` : ""}
+          </section>
+          <section class="compare" aria-live="polite">
+            <h2>Monatlicher Ausgleich</h2>
+            <div class="columns"><span>Aufteilung</span><span>Überweisung</span>
+              ${names.map((name,i)=>`<span class="person marked" data-tone="${color(i)}">Übrig für ${name}</span>`).join("")}</div>
+            ${model("equal","50:50","Gemeinsame Kosten je zur Hälfte")}
+            ${model("weighted","Nach Einkommen",`${person(0)} ${percent[0]} · ${person(1)} ${percent[1]}`)}
+            ${model("balanced","Gleich viel übrig","Alle Einnahmen und Fixkosten")}
+            <div class="before"><strong>Vor der Überweisung</strong>
+              ${names.map((name,i)=>`<span data-tone="${color(i)}">${name} <strong class="${r.before[i]<0?"negative":""}">${euro(r.before[i])}</strong></span>`).join("")}
+            </div>
+          </section>
+          <section>
+            <h2>Wer zahlt was?</h2>
+            <table>${head}<tbody>${row("Einnahmen gesamt",r.earnings)}
+              ${extras.some(x=>!x.include) ? row("Für die Quote berücksichtigt",r.basis) : ""}
+              ${row("Persönliche Fixkosten",r.personal)}
+              ${row("Gemeinsame Fixkosten",r.paid)}
+              ${row("<strong>Zahlt insgesamt</strong>",r.billed)}
+            </tbody></table>
+            <details id="shares" ${sharesOpen?"open":""}><summary>Kosten nach dem Ausgleich</summary>
+              <table>${head}<tbody>${row("50:50",r.equal.cost)}
+                ${r.weighted ? row("Nach Einkommen",r.weighted.cost) : ""}
+                ${row("Gleich viel übrig",r.balanced.cost)}
+              </tbody></table>
+              <small>Ein negativer Betrag bedeutet, dass die Person mehr erhält, als sie an Fixkosten zahlt.</small>
+            </details>
+            <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
+              <table class="breakdown" aria-label="Monatliche Fixkosten vor dem Ausgleich">
+                <thead><tr><th scope="col">Kategorie</th>${personHeaders}<th scope="col">Gesamt</th></tr></thead>
+                <tbody>${Object.entries(r.by_category).map(([key,amounts])=>
+                  categoryRow(badge(key, {subscription:"Abos",insurance:"Versicherungen"}[key]),amounts)
+                ).join("")}</tbody>
+                <tfoot>${categoryRow("Summe",r.billed)}</tfoot>
+              </table>
+            </details>
+          </section>
         </div>
-      </section>`;
+      </div>`;
     this.$("#people").onclick = () => this.edit("people");
     this.shadowRoot.querySelectorAll(".add-expense").forEach(button => {
       button.onclick = () => this.edit("expense", undefined, Number(button.dataset.payer));

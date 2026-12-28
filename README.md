@@ -23,6 +23,10 @@ Die erste Person ist blau markiert, die zweite grün. Unter **Namen und Gehälte
 
 Mit **Auf volle Euro aufrunden** neben **Neu laden** zeigt die Übersicht zum Beispiel 12,01 € als 13 € an. Ganze Eurobeträge bleiben unverändert. Die Einstellung wird für den Haushalt gespeichert und gilt nach dem Laden auf allen Geräten. Eingaben und Berechnungen bleiben unverändert. Jede Summe wird erst für die Anzeige aufgerundet und kann daher von der Summe der angezeigten Einzelbeträge abweichen.
 
+## Aufbau der Übersicht
+
+Unter den vier Kennzahlen stehen links die **Fixkosten pro Monat**. Rechts folgen **Einnahmen**, **Monatlicher Ausgleich** und **Wer zahlt was?**. Bei wenig Platz stehen die vier Bereiche untereinander, beginnend mit den Fixkosten.
+
 ## Weitere Einnahmen
 
 Die erste Kachel **Nettoeinkommen gesamt** zeigt beide Nettogehälter plus alle weiteren Einnahmen pro Monat. Über **+ Einnahme** erfasst ihr etwa Kindergeld mit eigenem Betrag, Intervall und Empfänger. Tragt es nicht zusätzlich beim Nettogehalt ein. Der monatliche Anteil erhöht immer das verfügbare Einkommen dieser Person und das Gesamtbudget.
