@@ -51,7 +51,7 @@ Die Monatswerte ergeben sich aus dem Rechnungsbetrag geteilt durch 1, 3, 6 oder 
 
 ## Monatlicher Ausgleich
 
-Die Übersicht zeigt drei Alternativen nebeneinander. Jede Zeile gibt eine einzelne monatliche Überweisung und das danach verfügbare Geld beider Personen an. Die Beträge werden nicht addiert. Die Integration löst keine Zahlungen aus.
+Die Übersicht zeigt drei Alternativen. Jede Zeile gibt eine einzelne monatliche Überweisung und das danach verfügbare Geld beider Personen an. Die Beträge werden nicht addiert. Die Integration löst keine Zahlungen aus.
 
 | Modell | Berechnung |
 | --- | --- |
@@ -62,6 +62,12 @@ Die Übersicht zeigt drei Alternativen nebeneinander. Jede Zeile gibt eine einze
 Für **Gleich viel übrig** zählen auch persönliche Fixkosten und weitere Einnahmen, die ihr von der Einkommensquote ausgenommen habt. Die Überweisung kann daher die Richtung wechseln oder höher sein als die gemeinsamen Kosten. Ein unteilbarer Cent verbleibt bei der Person mit dem höheren Ausgangsbetrag. Ist das gemeinsame Budget negativ, zeigt die Übersicht den verbleibenden Fehlbetrag pro Person.
 
 In einem Beispiel bleiben Alex nach den Fixkosten 1.700 € und Sam 2.250 €. Überweist Sam 275 € an Alex, bleiben beiden je 1.975 €.
+
+## Wer zahlt was?
+
+Wählt ein Modell, um die Berechnung für beide Personen zu sehen. Die Ansicht startet mit **Nach Einkommen**, bei fehlender Einkommensquote mit **50:50**. Die Auswahl bleibt beim Bearbeiten im geöffneten Dashboard erhalten.
+
+Die Zeile **Ausgleich** zeigt, wie die Überweisung die Kosten verändert. Wer Geld erhält, sieht einen Abzug, wer überweist, einen Zuschlag. **Eigene Kosten danach** enthält die gezahlten Fixkosten einschließlich dieser Änderung. **Frei verfügbar** zeigt, wie viel vom Einkommen bleibt. Die Kategorien darunter zeigen weiterhin die ursprünglich gezahlten Beträge.
 
 ## Lokale Daten und Sicherung
 

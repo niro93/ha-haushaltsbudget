@@ -52,7 +52,8 @@ const styles = `
     border-radius:50%;vertical-align:1px;margin-right:6px}
   *{box-sizing:border-box}main{max-width:1840px;margin:auto;padding:20px 20px 60px}
   header,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  header{container-type:inline-size;min-height:60px;padding:6px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+  header{container-type:inline-size;min-height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));
+    padding:var(--safe-area-inset-top,0px) 16px 0;background:var(--paper);border-bottom:1px solid var(--line)}
   @media(min-width:621px){
     :host(:not([narrow="true"])) header{padding-left:36px}
   }
@@ -112,6 +113,24 @@ const styles = `
   th[data-tone]{background:var(--tint);color:var(--ink);font-weight:600;border-radius:10px 10px 0 0}
   td[data-tone]{background:color-mix(in srgb,var(--tint) 48%,var(--paper));color:var(--ink)}
   table:not(.breakdown) tbody tr:last-child td[data-tone]{font-weight:600}
+  .split-options{display:flex;gap:4px;padding:4px;margin-top:16px;border-radius:12px;
+    background:color-mix(in srgb,var(--line) 45%,var(--paper))}
+  .split-options button{flex:1;min-width:0;padding:6px 4px;border:1px solid transparent;
+    color:var(--dim);font-size:14px;font-weight:500;line-height:1.25;border-radius:9px}
+  .split-options button[aria-pressed=true]{color:inherit;background:var(--paper);border-color:var(--line);
+    font-weight:650;box-shadow:0 1px 3px #0001}
+  .split-direction{text-align:center;padding:16px 0}
+  #share-result table{margin-top:0}
+  #share-result .net-cost td{font-weight:600}
+  #share-result .net-cost td[data-tone]{font-size:18px;background:var(--tint)}
+  @container (max-width:500px){
+    .split-options{gap:2px;padding:3px}
+    .split-options button{font-size:13px;min-height:44px}
+    .split-options button:first-child{flex:.58}
+    .split-direction{font-size:14px}
+    #share-result .net-cost td[data-tone]{font-size:14px}
+    #share-result td:not(:first-child){padding-inline:3px 5px}
+  }
   .model,.columns,.before{display:grid;grid-template-columns:1.35fr 1.15fr 1fr 1fr;gap:12px;align-items:center}
   .model{padding:14px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
   .columns{padding:14px 0 8px;color:var(--dim);font-size:14px}
@@ -238,7 +257,7 @@ const styles = `
     main{padding:12px 10px 48px}section,.summary{padding:13px}
     .summary strong{font-size:clamp(16px,4.7vw,22px)}
     .summary span{font-size:13px}
-    header{padding:6px 12px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
+    header{padding:calc(6px + var(--safe-area-inset-top,0px)) 12px 6px;gap:4px}h1{font-size:17px}button{padding:8px 11px;font-size:14px}
     :host(:not([narrow])) #menu{display:grid}
     .fields{grid-template-columns:1fr}dialog{padding:16px}
   }
@@ -325,7 +344,8 @@ class BudgetPanel extends HTMLElement {
     const color = i => tone(i,d.swap_colors);
     const person = i => `<b class="person" data-tone="${color(i)}">${names[i]}</b>`;
     const summary = (label, amount) => `<div class="summary"><span>${label}</span><strong>${euro(amount)}</strong></div>`;
-    const row = (label, amounts) => `<tr><td>${label}</td>${amounts.map((n,i)=>`<td data-tone="${color(i)}">${euro(n)}</td>`).join("")}</tr>`;
+    const row = (label, amounts, format=euro, className="") => `<tr class="${className}"><td>${label}</td>${amounts.map((n,i)=>
+      `<td data-tone="${color(i)}">${format(n)}</td>`).join("")}</tr>`;
     const personHeaders = names.map((name,i)=>
       `<th scope="col" class="marked" data-tone="${color(i)}">${name}</th>`).join("");
     const head = `<thead><tr><th>Monatlich</th>${personHeaders}</tr></thead>`;
@@ -349,7 +369,29 @@ class BudgetPanel extends HTMLElement {
       </article>`;
     };
     const infoOpen = this.$("#categories")?.open;
-    const sharesOpen = this.$("#shares")?.open;
+    const showShare = key => {
+      const {transfer, cost, free} = r[key];
+      const direction = transfer
+        ? `${person(transfer>0?1:0)} überweist <strong>${euro(Math.abs(transfer))}</strong> an ${person(transfer>0?0:1)}`
+        : "Kein Ausgleich nötig";
+      const adjustment = n => (n>0 ? "+ " : n<0 ? "− " : "") + euro(Math.abs(n));
+      const available = n => n<0 ? `<span class="negative">${euro(n)}</span>` : euro(n);
+      modelButtons.forEach(button =>
+        button.setAttribute("aria-pressed",String(button.dataset.model===key)));
+      this.$("#share-result").innerHTML = `
+        <div class="split-direction">${direction}</div>
+        <table>${head}<tbody>
+          ${row("Einnahmen",r.earnings)}
+          ${key==="weighted" && extras.some(x=>!x.include) ? row("Für die Quote berücksichtigt",r.basis) : ""}
+          ${row("Persönlich gezahlt",r.personal)}
+          ${row("Für beide gezahlt",r.paid)}
+          ${row("<strong>Gezahlte Fixkosten</strong>",r.billed)}
+          ${row("Ausgleich",[-transfer,transfer],adjustment,"adjustment")}
+          ${row("Eigene Kosten danach",cost,euro,"net-cost")}
+          ${row("Frei verfügbar",free,available,"available")}
+        </tbody></table>
+        ${cost.some(n=>n<0) ? "<small>Negative Kosten bedeuten, dass der erhaltene Ausgleich die gezahlten Fixkosten übersteigt.</small>" : ""}`;
+    };
     // Nur die Anzeige sortieren. Bearbeiten, Löschen und Monatswerte nutzen den Originalindex.
     const expensesByPayer = names.map(()=>({shared:[],personal:[]}));
     d.expenses.forEach((item,index) => {
@@ -416,21 +458,14 @@ class BudgetPanel extends HTMLElement {
               ${names.map((name,i)=>`<span data-tone="${color(i)}">${name} <strong class="${r.before[i]<0?"negative":""}">${euro(r.before[i])}</strong></span>`).join("")}
             </div>
           </section>
-          <section>
+          <section id="shares">
             <h2>Wer zahlt was?</h2>
-            <table>${head}<tbody>${row("Einnahmen gesamt",r.earnings)}
-              ${extras.some(x=>!x.include) ? row("Für die Quote berücksichtigt",r.basis) : ""}
-              ${row("Persönliche Fixkosten",r.personal)}
-              ${row("Gemeinsame Fixkosten",r.paid)}
-              ${row("<strong>Zahlt insgesamt</strong>",r.billed)}
-            </tbody></table>
-            <details id="shares" ${sharesOpen?"open":""}><summary>Kosten nach dem Ausgleich</summary>
-              <table>${head}<tbody>${row("50:50",r.equal.cost)}
-                ${r.weighted ? row("Nach Einkommen",r.weighted.cost) : ""}
-                ${row("Gleich viel übrig",r.balanced.cost)}
-              </tbody></table>
-              <small>Ein negativer Betrag bedeutet, dass die Person mehr erhält, als sie an Fixkosten zahlt.</small>
-            </details>
+            <div class="split-options" role="group" aria-label="Aufteilung">
+              <button data-model="equal">50:50</button>
+              ${r.weighted ? '<button data-model="weighted">Nach Einkommen</button>' : ""}
+              <button data-model="balanced">Gleich viel übrig</button>
+            </div>
+            <div id="share-result" aria-live="polite"></div>
             <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
               <table class="breakdown" aria-label="Monatliche Fixkosten vor dem Ausgleich">
                 <thead><tr><th scope="col">Kategorie</th>${personHeaders}<th scope="col">Gesamt</th></tr></thead>
@@ -443,6 +478,15 @@ class BudgetPanel extends HTMLElement {
           </section>
         </div>
       </div>`;
+    const modelButtons = this.shadowRoot.querySelectorAll(".split-options button");
+    const selected = this.selectedModel ?? "weighted";
+    showShare(r[selected] ? selected : "equal");
+    modelButtons.forEach(button => {
+      button.onclick = () => {
+        this.selectedModel = button.dataset.model;
+        showShare(this.selectedModel);
+      };
+    });
     this.$("#people").onclick = () => this.edit("people");
     this.shadowRoot.querySelectorAll(".add-expense").forEach(button => {
       button.onclick = () => this.edit("expense", undefined, Number(button.dataset.payer));

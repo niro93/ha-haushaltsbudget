@@ -63,6 +63,12 @@ const path = require("node:path");
       .evaluateAll(cells=>cells.map(c=>c.lastChild.textContent.trim().split(/\s/)[0]));
     assert.match(await el("#weighted").innerText(),/mindestens eine Einnahme/);
     assert.match(await el("#balanced .transfer").innerText(),/Kein Ausgleich/);
+    const option = key => el('.split-options [data-model="'+key+'"]');
+    const shareValues = row => el("#share-result ."+row+" td[data-tone]").allTextContents();
+    assert.equal(await option("weighted").count(),0);
+    assert.equal(await option("equal").getAttribute("aria-pressed"),"true");
+    assert.equal(await el(".split-direction").innerText(),"Kein Ausgleich nötig");
+    assert.deepEqual(await shareValues("adjustment"),["0,00 €","0,00 €"]);
     await el("#people").click();
     for(const [key,value] of Object.entries({name0:first,name1:second,net0:"3000",net1:"2000"}))
       await el('[name='+key+']').fill(value);
@@ -110,7 +116,23 @@ const path = require("node:path");
     assert.deepEqual(await tones(".expense"),["blue","blue"]);
     assert.deepEqual(await tones(".extra"),["green"]);
     assert.deepEqual(await tones(".before span"),["blue","green"]);
-    assert.deepEqual(await tones("section:has(> #categories) > table th[data-tone]"),["blue","green"]);
+    assert.deepEqual(await tones("#share-result th[data-tone]"),["blue","green"]);
+    assert.equal(await option("weighted").getAttribute("aria-pressed"),"true");
+    assert.match(await el("#share-result").innerText(),/Für die Quote berücksichtigt/);
+    const beforeSelection = revision;
+    for (const [mode,adjustment,cost,free] of [
+      ["equal",600,["700,00 €","600,00 €"],["2.300,00 €","1.650,00 €"]],
+      ["balanced",275,["1.025,00 €","275,00 €"],["1.975,00 €","1.975,00 €"]],
+      ["weighted",480,["820,00 €","480,00 €"],["2.180,00 €","1.770,00 €"]]
+    ]) {
+      await option(mode).click();
+      assert.equal(await el(".split-options [aria-pressed=true]").getAttribute("data-model"),mode);
+      assert.deepEqual(await shareValues("adjustment"),["− "+adjustment+",00 €","+ "+adjustment+",00 €"]);
+      assert.deepEqual(await shareValues("net-cost"),cost);
+      assert.deepEqual(await shareValues("available"),free);
+      assert.equal(await el(".split-direction").textContent(),second+" überweist "+adjustment+",00 € an "+first);
+    }
+    assert.equal(revision,beforeSelection);
     const sample = JSON.parse(JSON.stringify(data));
     for(const width of [1480,1200,980,375,320]){
       await page.setViewportSize({width,height:width<500?2040:1650});
@@ -146,6 +168,7 @@ const path = require("node:path");
     assert.deepEqual(await tones(".extra"),["blue"]);
     assert.deepEqual(await tones("#weighted .remaining"),["green","blue"]);
     assert.deepEqual(await tones("#equal .transfer .person"),["blue","green"]);
+    assert.deepEqual(await tones("#share-result th[data-tone]"),["green","blue"]);
     await el("#people").click();
     await el("#swap").click();
     await submit();
@@ -190,8 +213,7 @@ const path = require("node:path");
     await el("[name=months]").selectOption("12");
     await el("[name=category]").selectOption({label:"Abo"});
     await submit();
-    await el("#shares summary").click();
-    assert.match(await el("#shares").innerText(),/Gleich viel übrig/);
+    await option("balanced").click();
     await el("#categories summary").click();
     assert.deepEqual(await categoryValues("food"),["35,00","0,00","35,00"]);
     assert.deepEqual(await categoryValues("subscription"),["10,00","0,00","10,00"]);
@@ -207,11 +229,17 @@ const path = require("node:path");
     assert.match(await el("#balanced .transfer").innerText(),/177,50/);
     assert.equal(await el("#balanced .transfer small").innerText(),first+" an "+second);
     assert.deepEqual(await tones("#balanced .transfer .person"),["blue","green"]);
+    assert.equal(await option("balanced").getAttribute("aria-pressed"),"true");
+    assert.deepEqual(await shareValues("adjustment"),["+ 177,50 €","− 177,50 €"]);
+    assert.deepEqual(await shareValues("net-cost"),["822,50 €","-177,50 €"]);
+    assert.equal(await el(".split-direction").textContent(),first+" überweist 177,50 € an "+second);
+    assert.match(await el("#share-result small").innerText(),/Negative Kosten/);
     await el(".item").filter({hasText:"Miete"}).click();
     await el("[name=amount]").fill("600,01");
     await submit();
     assert.doesNotMatch(await el("main").innerText(),/Cent Unterschied|Bruchteile eines Cents/);
-    await el("#shares summary").click();
+    await option("weighted").click();
+    assert(await el("#categories").evaluate(e=>e.open));
     await el("#categories summary").click();
     data=sample;
     data.expenses.push(
@@ -250,6 +278,7 @@ const path = require("node:path");
     assert.deepEqual(await categoryValues("car"),["100","0","100"]);
     assert.deepEqual(await categoryValues(),["1.315","423","1.738"]);
     assert.doesNotMatch(await el("#view").textContent(),/,\d\d\s*€/);
+    assert.deepEqual(await shareValues("adjustment"),["− 242 €","+ 242 €"]);
     await el(".expense").filter({hasText:"Musik"}).click();
     assert.equal(await el("[name=amount]").inputValue(),"4,99");
     assert.match(await el("output").innerText(),/4,99/);
@@ -270,7 +299,7 @@ const path = require("node:path");
         assert.equal(await page.evaluate(()=>window.menuToggles),before+1);
       } else {
         assert.equal(title.x-header.x,36);
-        assert.equal(header.height,60);
+        assert.equal(header.height,56);
       }
       assert(await el("header").evaluate(e=>e.scrollWidth<=e.clientWidth));
       const toggleBox = await roundUp.boundingBox();
@@ -304,6 +333,8 @@ const path = require("node:path");
         assert.equal(new Set(badges.map(b=>b.color)).size,6);
         assert(badges.every(b=>b.fits),JSON.stringify({width,badges}));
         assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
+        assert(await el("#shares button, #share-result td").evaluateAll(els=>
+          els.every(e=>e.scrollWidth<=e.clientWidth+1)));
         // Auf schmalen Geräten ist der Tabellenkopf nur für Screenreader vorhanden.
         const compact = (await el("#categories").boundingBox()).width<=560;
         const visibleRows=compact ? "#categories tbody tr, #categories tfoot tr" : "#categories tr";
@@ -325,6 +356,11 @@ const path = require("node:path");
           await el("header").screenshot({
             path:path.join(process.env.PREVIEW,"budget-header"+width+(dark?"-dark":"")+".png")
           });
+          await el("#categories").evaluate(e=>e.open=false);
+          await el("#shares").screenshot({
+            path:path.join(process.env.PREVIEW,"budget-anteile"+width+(dark?"-dark":"")+".png")
+          });
+          await el("#categories").evaluate(e=>e.open=true);
           await el("#categories").screenshot({
             path:path.join(process.env.PREVIEW,"budget-tabelle"+width+(dark?"-dark":"")+".png")
           });
@@ -346,6 +382,12 @@ const path = require("node:path");
     await sidebar(true);
     assert.equal(await twoColumns(),false);
     await page.setViewportSize({width:2560,height:1440});
+    await page.evaluate(()=>document.body.style.setProperty("--header-height","64px"));
+    assert.equal((await el("header").boundingBox()).height,64);
+    await page.evaluate(()=>document.body.style.setProperty("--safe-area-inset-top","8px"));
+    assert.equal((await el("header").boundingBox()).height,72);
+    await page.evaluate(()=>document.body.style.removeProperty("--safe-area-inset-top"));
+    await page.evaluate(()=>document.body.style.removeProperty("--header-height"));
     assert(await twoColumns());
     assert(await el(".columns").isVisible());
     assert(await el(".payer-grid").evaluate(e=>e.children[0].offsetTop===e.children[1].offsetTop));
@@ -371,6 +413,17 @@ const path = require("node:path");
     await el("#round-up:enabled").waitFor();
     assert.equal(await roundUp.isChecked(),false);
     assert.deepEqual(await categoryValues(),["1.314,99","422,50","1.737,49"]);
+    assert.deepEqual(await shareValues("adjustment"),["− 241,50 €","+ 241,50 €"]);
+    assert.deepEqual(await shareValues("net-cost"),["1.073,49 €","664,00 €"]);
+    if(process.env.PREVIEW){
+      await el("#categories summary").click();
+      await setNarrow(false);
+      await page.setViewportSize({width:1480,height:2000});
+      await el("#shares").screenshot({path:path.join(process.env.PREVIEW,"budget-anteile-cent.png")});
+      await page.setViewportSize({width:320,height:4000});
+      await setNarrow(true);
+      await el("#categories summary").click();
+    }
     await el(".expense").filter({hasText:"Streaming"}).click();
     assert.equal(await el("[name=name]").inputValue(),"Streaming");
     await el("[name=payer]").selectOption("1");
