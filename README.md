@@ -24,7 +24,9 @@ Die Integration führt keine Überweisungen aus.
 
 Standardmäßig haben nur Administratoren Zugriff. Unter **Einstellungen → Geräte & Dienste → Haushaltsbudget → Konfigurieren** wählst du für weitere Konten zwischen **Nur Lesen** und **Lesen und Bearbeiten**.
 
-Die Daten liegen lokal in `haushaltsbudget.sqlite3`. Schließe die Home-Assistant-Konfiguration in deine Backups ein.
+Die Datei `haushaltsbudget.sqlite3` liegt lokal im Konfigurationsordner von Home Assistant. Schließe diesen Ordner in deine Backups ein.
+
+**Wenn du die Integration entfernst, bleibt die Datei unverändert erhalten.** Bei erneuter Einrichtung lädt die Integration eure Haushaltsdaten automatisch. Wenn du die Daten nicht mehr brauchst, kannst du die Datei nach dem Entfernen der Integration selbst löschen.
 
 ---
 
