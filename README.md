@@ -12,12 +12,12 @@ Die Integration rechnet regelmäßige Zahlungen auf den Monat um und zeigt die K
 
 Die Integration führt keine Überweisungen aus.
 
-## Installation und Einrichtung
+## Installation über den Marketplace
 
-1. Öffne in HACS **⋮ → Benutzerdefinierte Repositories**.
-2. Füge `https://github.com/niro93/ha-haushaltsbudget` als **Integration** hinzu.
-3. Lade **Haushaltsbudget** über HACS herunter und starte Home Assistant neu.
-4. Wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen → Haushaltsbudget**.
+1. Öffne als Administrator **Einstellungen → Marketplace** und füge oben rechts ein Repository per Link hinzu.
+2. Gib `https://github.com/niro93/ha-haushaltsbudget` ein und wähle **Hinzufügen**. Verbinde bei Aufforderung dein GitHub-Konto.
+3. Öffne **Haushaltsbudget** und wähle **Installieren**. Starte Home Assistant neu, falls du dazu aufgefordert wirst.
+4. Folge der Einrichtung. Falls sie sich nicht automatisch öffnet, wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen → Haushaltsbudget**.
 5. Öffne **Haushaltsbudget** in der Seitenleiste und trage eure Gehälter, weiteren Einnahmen und Fixkosten ein.
 
 ## Zugriff und Datensicherung
