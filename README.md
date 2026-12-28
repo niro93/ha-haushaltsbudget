@@ -25,7 +25,7 @@ Mit **Auf volle Euro aufrunden** neben **Neu laden** zeigt die Übersicht zum Be
 
 ## Aufbau der Übersicht
 
-Unter den vier Kennzahlen stehen links die **Fixkosten pro Monat**. Rechts folgen **Einnahmen**, **Monatlicher Ausgleich** und **Wer zahlt was?**. Bei wenig Platz stehen die vier Bereiche untereinander, beginnend mit den Fixkosten.
+Unter den vier Kennzahlen stehen links die **Fixkosten pro Monat**. Rechts folgen **Einnahmen**, **Monatlicher Ausgleich** und **Wer zahlt was?**. Direkt darunter steht die dauerhaft sichtbare Tabelle **Monatliche Kosten nach Kategorie**. Bei wenig Platz stehen alle fünf Bereiche untereinander, beginnend mit den Fixkosten.
 
 ## Weitere Einnahmen
 

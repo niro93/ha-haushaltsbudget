@@ -212,8 +212,7 @@ const styles = `
     .expense-group h4{font-size:13px;padding:8px}
     .item.expense{font-size:14px}
   }
-  details{margin-top:12px}summary{cursor:pointer;min-height:35px;padding-top:6px}
-  #categories{container-type:inline-size}
+  .breakdown{margin-bottom:0}
   .breakdown tr>:first-child{width:34%}
   .breakdown tr>:not(:first-child){width:22%}
   .breakdown tr>:last-child{font-weight:600;color:inherit}
@@ -368,7 +367,6 @@ class BudgetPanel extends HTMLElement {
           <strong class="${n<0?"negative":""}">${euro(n)}</strong></div>`).join("")}
       </article>`;
     };
-    const infoOpen = this.$("#categories")?.open;
     const showShare = key => {
       const {transfer, cost, free} = r[key];
       const direction = transfer
@@ -466,15 +464,16 @@ class BudgetPanel extends HTMLElement {
               <button data-model="balanced">Gleich viel übrig</button>
             </div>
             <div id="share-result" aria-live="polite"></div>
-            <details id="categories" ${infoOpen?"open":""}><summary>Monatliche Kosten nach Kategorie</summary>
-              <table class="breakdown" aria-label="Monatliche Fixkosten vor dem Ausgleich">
-                <thead><tr><th scope="col">Kategorie</th>${personHeaders}<th scope="col">Gesamt</th></tr></thead>
-                <tbody>${Object.entries(r.by_category).map(([key,amounts])=>
-                  categoryRow(badge(key, {subscription:"Abos",insurance:"Versicherungen"}[key]),amounts)
-                ).join("")}</tbody>
-                <tfoot>${categoryRow("Summe",r.billed)}</tfoot>
-              </table>
-            </details>
+          </section>
+          <section id="categories">
+            <h2>Monatliche Kosten nach Kategorie</h2>
+            <table class="breakdown" aria-label="Monatliche Fixkosten vor dem Ausgleich">
+              <thead><tr><th scope="col">Kategorie</th>${personHeaders}<th scope="col">Gesamt</th></tr></thead>
+              <tbody>${Object.entries(r.by_category).map(([key,amounts])=>
+                categoryRow(badge(key, {subscription:"Abos",insurance:"Versicherungen"}[key]),amounts)
+              ).join("")}</tbody>
+              <tfoot>${categoryRow("Summe",r.billed)}</tfoot>
+            </table>
           </section>
         </div>
       </div>`;

@@ -43,6 +43,8 @@ const path = require("node:path");
       await el("dialog").waitFor({state:"hidden"});
     }
     await el("#people").waitFor();
+    assert(await el("#shares + section#categories > table").isVisible());
+    assert.equal(await el("#categories summary").count(),0);
     const roundUp = page.getByRole("switch",{name:"Auf volle Euro aufrunden"});
     assert.equal(await roundUp.isChecked(),false);
     assert.deepEqual(await el("header button:visible").allTextContents(),["Neu laden"]);
@@ -180,9 +182,7 @@ const path = require("node:path");
     await el("[name=category]").selectOption({label:"Versicherung"});
     assert.equal(await el("[name=category]").getAttribute("data-category"),"insurance");
     await submit();
-    await el("#categories summary").click();
     assert.deepEqual(await categoryValues("insurance"),["50,00","0,00","50,00"]);
-    await el("#categories summary").click();
     assert.match(await car.innerText(),/50,00/);
     await car.click();
     assert.deepEqual(await el("[name=category] option").allTextContents(),categoryLabels);
@@ -214,7 +214,6 @@ const path = require("node:path");
     await el("[name=category]").selectOption({label:"Abo"});
     await submit();
     await option("balanced").click();
-    await el("#categories summary").click();
     assert.deepEqual(await categoryValues("food"),["35,00","0,00","35,00"]);
     assert.deepEqual(await categoryValues("subscription"),["10,00","0,00","10,00"]);
     assert(await el("main").evaluate(e=>e.scrollWidth<=e.clientWidth));
@@ -239,8 +238,7 @@ const path = require("node:path");
     await submit();
     assert.doesNotMatch(await el("main").innerText(),/Cent Unterschied|Bruchteile eines Cents/);
     await option("weighted").click();
-    assert(await el("#categories").evaluate(e=>e.open));
-    await el("#categories summary").click();
+    assert(await el("#categories table").isVisible());
     data=sample;
     data.expenses.push(
       {name:"Wocheneinkäufe",payer:1,shared:true,amount:40000,months:1,category:"food"},
@@ -251,7 +249,7 @@ const path = require("node:path");
     );
     await el("#refresh").click();
     await el(".expense [data-category=other]").waitFor();
-    await el("#categories summary").click();
+    assert(await el("#categories table").isVisible());
     assert.equal(await el("#categories tbody tr").count(),6);
     assert.deepEqual(await el("#categories thead th").allTextContents(),["Kategorie",first,second,"Gesamt"]);
     assert.deepEqual(await categoryValues("car"),["100,00","0,00","100,00"]);
@@ -309,16 +307,17 @@ const path = require("node:path");
         label:block.querySelector("h2")?.textContent.split(" · ")[0] ?? block.querySelectorAll(".summary").length,
         ...block.getBoundingClientRect().toJSON()
       })));
-      assert.deepEqual(layout.map(b=>b.label),[4,"Fixkosten pro Monat","Einnahmen","Monatlicher Ausgleich","Wer zahlt was?"]);
-      const [cards,fixed,income,compare,payments] = layout;
+      assert.deepEqual(layout.map(b=>b.label),[4,"Fixkosten pro Monat","Einnahmen","Monatlicher Ausgleich",
+        "Wer zahlt was?","Monatliche Kosten nach Kategorie"]);
+      const [cards,fixed,income,compare,payments,categories] = layout;
       assert(fixed.top>=cards.bottom && fixed.left===cards.left && income.right===cards.right);
       if(width>=968){
         assert(fixed.top===income.top && fixed.right<income.left);
       } else {
         assert(income.top>fixed.bottom && fixed.left===income.left);
       }
-      assert(income.bottom<compare.top && compare.bottom<payments.top);
-      assert([compare,payments].every(b=>b.left===income.left && b.width===income.width));
+      assert(income.bottom<compare.top && compare.bottom<payments.top && payments.bottom<categories.top);
+      assert([compare,payments,categories].every(b=>b.left===income.left && b.width===income.width));
       const [a,b] = await el(".payer").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
       assert(width>=768 ? a.right<=b.left && a.top===b.top : a.bottom<=b.top && a.left===b.left);
       for (const dark of [false,true]) {
@@ -336,7 +335,7 @@ const path = require("node:path");
         assert(await el("#shares button, #share-result td").evaluateAll(els=>
           els.every(e=>e.scrollWidth<=e.clientWidth+1)));
         // Auf schmalen Geräten ist der Tabellenkopf nur für Screenreader vorhanden.
-        const compact = (await el("#categories").boundingBox()).width<=560;
+        const compact = (await el("#categories table").boundingBox()).width<=560;
         const visibleRows=compact ? "#categories tbody tr, #categories tfoot tr" : "#categories tr";
         assert(await el(visibleRows).evaluateAll(rows=>rows.every(row=>{
           const box=row.getBoundingClientRect();
@@ -356,11 +355,9 @@ const path = require("node:path");
           await el("header").screenshot({
             path:path.join(process.env.PREVIEW,"budget-header"+width+(dark?"-dark":"")+".png")
           });
-          await el("#categories").evaluate(e=>e.open=false);
           await el("#shares").screenshot({
             path:path.join(process.env.PREVIEW,"budget-anteile"+width+(dark?"-dark":"")+".png")
           });
-          await el("#categories").evaluate(e=>e.open=true);
           await el("#categories").screenshot({
             path:path.join(process.env.PREVIEW,"budget-tabelle"+width+(dark?"-dark":"")+".png")
           });
@@ -373,7 +370,6 @@ const path = require("node:path");
     // Eine geöffnete Seitenleiste verkleinert die Panelbreite bei gleicher Fensterbreite.
     await setNarrow(false);
     assert(await menu.isHidden());
-    await el("#categories summary").click();
     const sidebar = open => page.evaluate(on=>document.body.style.marginLeft=on?"256px":"0",open);
     const twoColumns = () => el(".dashboard").evaluate(e=>
       e.firstElementChild.getBoundingClientRect().right<=e.lastElementChild.getBoundingClientRect().left);
@@ -399,7 +395,6 @@ const path = require("node:path");
     await sidebar(false);
     await page.setViewportSize({width:320,height:4000});
     await setNarrow(true);
-    await el("#categories summary").click();
     failSave = true;
     await el(".round-switch").click();
     await el("#round-up:enabled").waitFor();
@@ -416,13 +411,11 @@ const path = require("node:path");
     assert.deepEqual(await shareValues("adjustment"),["− 241,50 €","+ 241,50 €"]);
     assert.deepEqual(await shareValues("net-cost"),["1.073,49 €","664,00 €"]);
     if(process.env.PREVIEW){
-      await el("#categories summary").click();
       await setNarrow(false);
       await page.setViewportSize({width:1480,height:2000});
       await el("#shares").screenshot({path:path.join(process.env.PREVIEW,"budget-anteile-cent.png")});
       await page.setViewportSize({width:320,height:4000});
       await setNarrow(true);
-      await el("#categories summary").click();
     }
     await el(".expense").filter({hasText:"Streaming"}).click();
     assert.equal(await el("[name=name]").inputValue(),"Streaming");
