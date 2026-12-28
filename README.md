@@ -80,3 +80,7 @@ Die Integration überträgt keine Haushaltsdaten an GitHub. Die Oberfläche ist 
 ## Lokale Prüfungen
 
 Mit `python -m unittest discover -s tests -v` lassen sich Berechnung, Speicherung und eine simulierte Sicherung samt erneutem Öffnen testen. `node tests/panel.cjs` benötigt Playwright, Edge und Python und prüft das Panel mit simuliertem HA-Datentransport. Die Tests ersetzen keinen Installations- oder Wiederherstellungstest in Home Assistant.
+
+## Lizenz
+
+Haushaltsbudget steht unter der [MIT-Lizenz](LICENSE).
