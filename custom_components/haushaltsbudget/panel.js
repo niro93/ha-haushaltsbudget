@@ -61,6 +61,8 @@ const styles = `
   #menu{display:none;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;margin-left:-8px}
   :host([narrow="true"]) #menu{display:grid}
   .round-switch{display:flex;align-items:center;gap:8px;min-height:42px;font-size:14px;cursor:pointer}
+  .round-switch[hidden]{display:none}
+  #access-label{font-size:14px;color:var(--dim);margin-right:auto}
   #round-up{appearance:none;flex:none;width:38px;height:22px;min-height:0;margin:0;padding:3px;
     background:var(--dim);border:0;border-radius:12px;cursor:pointer}
   #round-up::before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:white}
@@ -276,7 +278,8 @@ class BudgetPanel extends HTMLElement {
           </button>
           <h1>Haushaltsbudget</h1>
         </div>
-        <label class="round-switch"><input type="checkbox" role="switch" id="round-up" disabled>Auf volle Euro aufrunden</label>
+        <span id="access-label" hidden>Nur Lesen</span>
+        <label class="round-switch" hidden><input type="checkbox" role="switch" id="round-up" disabled>Auf volle Euro aufrunden</label>
         <button id="refresh">Neu laden</button>
       </header>
       <main><p id="error" role="alert"></p><div id="view">Budget wird geladen …</div></main>
@@ -285,6 +288,7 @@ class BudgetPanel extends HTMLElement {
       new CustomEvent("hass-toggle-menu",{bubbles:true, composed:true}));
     this.$("#refresh").onclick = () => this.request();
     this.$("#round-up").onchange = event => {
+      if (!this.state?.can_edit) return;
       const data = {...this.state.data};
       if (event.target.checked) data.round_up = true;
       else delete data.round_up;
@@ -299,19 +303,35 @@ class BudgetPanel extends HTMLElement {
   }
 
   set hass(value) {
-    const changed = this._hass?.connection !== value?.connection;
+    const changed = this._hass?.connection !== value?.connection || this._hass?.user?.id !== value?.user?.id;
     this._hass = value;
     const dark = value?.themes?.darkMode ?? matchMedia("(prefers-color-scheme: dark)").matches;
     if (this.hasAttribute("dark") !== dark) this.toggleAttribute("dark", dark);
+    if (changed) {
+      this.busy = null;
+      this.clearBudget();
+    }
     if (value && (changed || !this.started)) {
       this.started = true;
       this.request();
     }
   }
 
+  clearBudget() {
+    this.state = null;
+    const dialog = this.$("dialog");
+    dialog.close();
+    dialog.replaceChildren();
+    this.$("#view").replaceChildren();
+    this.$("#access-label").hidden = true;
+    this.$(".round-switch").hidden = true;
+    this.$("#round-up").checked = false;
+  }
+
   async request(data) {
-    if (this.busy) return;
-    this.busy = true;
+    if (this.busy || (data && !this.state?.can_edit)) return;
+    const pending = Symbol();
+    this.busy = pending;
     const roundUp = this.$("#round-up");
     roundUp.disabled = true;
     const dialog = this.$("dialog");
@@ -322,22 +342,37 @@ class BudgetPanel extends HTMLElement {
       const response = await this._hass.callWS(data
         ? {type:"haushaltsbudget/save", revision:this.state.revision, data}
         : {type:"haushaltsbudget/get"});
+      if (this.busy !== pending) return;
       this.state = response;
       dialog.close();
+      dialog.replaceChildren();
       this.render();
     } catch (e) {
-      error.textContent = e.message || "Haushaltsbudget nicht erreichbar. Bitte neu laden.";
-      if (!this.state) this.$("#view").textContent = "";
+      if (this.busy !== pending) return;
+      if (e.code === "unauthorized" || e.code === "unavailable") {
+        this.clearBudget();
+        this.$("#error").textContent = e.message || "Kein Zugriff auf das Haushaltsbudget.";
+      } else {
+        error.textContent = e.message || "Haushaltsbudget nicht erreichbar. Bitte neu laden.";
+        if (!this.state) this.$("#view").textContent = "";
+      }
     } finally {
-      this.busy = false;
-      roundUp.checked = this.state?.data.round_up ?? false;
-      roundUp.disabled = !this.state;
-      this.shadowRoot.querySelectorAll("button:not(#menu)").forEach(b => b.disabled = false);
+      if (this.busy === pending) {
+        this.busy = null;
+        roundUp.checked = this.state?.data.round_up ?? false;
+        roundUp.disabled = !this.state?.can_edit;
+        this.shadowRoot.querySelectorAll("button:not(#menu)").forEach(b => b.disabled = false);
+      }
     }
   }
 
   render() {
     const {data:d, result:r} = this.state;
+    const editable = this.state.can_edit === true;
+    this.$(".round-switch").hidden = !editable;
+    this.$("#access-label").hidden = editable;
+    const itemTag = editable ? "button" : "div";
+    const arrow = editable ? "›" : "";
     const euro = d.round_up ? roundedEuro : exactEuro;
     const names = d.names.map(esc);
     const color = i => tone(i,d.swap_colors);
@@ -402,13 +437,13 @@ class BudgetPanel extends HTMLElement {
       return `<div class="expense-group">
         <h4>${title}<strong>${euro(total)}</strong></h4>
         ${entries.map(({item:x,index:i})=>`
-        <button class="item expense" data-index="${i}" data-tone="${color(x.payer)}">
+        <${itemTag} class="item expense" data-index="${i}" data-tone="${color(x.payer)}">
           <span>${esc(x.name)}</span>
           <strong>${euro(r.monthly[i])}</strong>
           ${badge(x.category)}
           <span class="original">${x.months===1 ? periods[1] : `${euro(x.amount)}<small>${periods[x.months]}</small>`}</span>
-          <span aria-hidden="true">›</span>
-        </button>`).join("")}
+          <span aria-hidden="true">${arrow}</span>
+        </${itemTag}>`).join("")}
       </div>`;
     };
     this.$("#view").innerHTML = `
@@ -426,7 +461,7 @@ class BudgetPanel extends HTMLElement {
               <div class="payer-head">
                 <div><h3 class="marked" id="payer-${i}">${name} zahlt</h3>
                   <strong>${euro(r.billed[i])}</strong></div>
-                <button class="add-expense" data-payer="${i}" aria-label="Posten für ${name} hinzufügen">+ Posten</button>
+                ${editable ? `<button class="add-expense" data-payer="${i}" aria-label="Posten für ${name} hinzufügen">+ Posten</button>` : ""}
               </div>
               ${expenseGroup(expensesByPayer[i].shared,"Gemeinsame Fixkosten",r.paid[i])}
               ${expenseGroup(expensesByPayer[i].personal,"Persönliche Fixkosten",r.personal[i])}
@@ -435,15 +470,15 @@ class BudgetPanel extends HTMLElement {
         <div class="overview">
           <section>
             <div class="row"><h2>Einnahmen · ${euro(r.income)}</h2>
-              <div class="actions"><button id="people">Namen und Gehälter</button><button id="extra">+ Einnahme</button></div>
+              ${editable ? '<div class="actions"><button id="people">Namen und Gehälter</button><button id="extra">+ Einnahme</button></div>' : ""}
             </div>
             ${extras.length ? `<table>${head}<tbody>${row("Nettogehalt",d.income)}</tbody></table>
             <div class="items">${extras.map((x,i)=>`
-              <button class="item extra" data-index="${i}" data-tone="${color(x.recipient)}">
+              <${itemTag} class="item extra" data-index="${i}" data-tone="${color(x.recipient)}">
                 <span>${esc(x.name)}<small>${person(x.recipient)} · ${x.include?"Zählt für die Einkommensquote":"Ohne Einfluss auf die Einkommensquote"}</small></span>
                 <span class="original">${euro(x.amount)}<small>${periods[x.months]}</small></span>
-                <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span>›</span>
-              </button>`).join("")}</div>` : ""}
+                <strong>${euro(r.extra_monthly[i])}<small>pro Monat</small></strong><span aria-hidden="true">${arrow}</span>
+              </${itemTag}>`).join("")}</div>` : ""}
           </section>
           <section class="compare" aria-live="polite">
             <h2>Monatlicher Ausgleich</h2>
@@ -486,6 +521,7 @@ class BudgetPanel extends HTMLElement {
         showShare(this.selectedModel);
       };
     });
+    if (!editable) return;
     this.$("#people").onclick = () => this.edit("people");
     this.shadowRoot.querySelectorAll(".add-expense").forEach(button => {
       button.onclick = () => this.edit("expense", undefined, Number(button.dataset.payer));
@@ -497,6 +533,7 @@ class BudgetPanel extends HTMLElement {
   }
 
   edit(kind, index, payer=0) {
+    if (!this.state?.can_edit) return;
     const d = this.state.data;
     const dialog = this.$("dialog");
     const people = kind === "people";

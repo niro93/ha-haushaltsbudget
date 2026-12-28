@@ -15,13 +15,29 @@ Für die manuelle Installation kopierst du alternativ den Ordner `custom_compone
 Die erste Einrichtung startet mit zwei Platzhaltern, 0 € Einkommen und leeren Listen. Alle Namen und Beträge gibst du in Home Assistant ein. Bei einer erneuten Einrichtung lädt die Integration eine bereits vorhandene lokale Datenbank.
 
 1. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle **Haushaltsbudget**.
-2. Öffne **Haushaltsbudget** in der Seitenleiste. Lade die Seite bei Bedarf neu. Die Oberfläche und die Daten sind für alle HA-Administratoren zugänglich.
+2. Öffne **Haushaltsbudget** in der Seitenleiste. Lade die Seite bei Bedarf neu. Standardmäßig haben nur Administratoren Zugriff.
 3. Trage unter **Namen und Gehälter** beide Namen ein. Für eine reine 50:50-Übersicht können beide Einkommen bei null bleiben.
 4. Lege unter **Fixkosten pro Monat** mit **+ Posten** eine Ausgabe bei der Person an, die sie zahlt. Tippe später auf einen vorhandenen Posten, um ihn zu ändern oder zu löschen. Mit **Neu laden** siehst du Änderungen von anderen Geräten.
 
 Die erste Person ist blau markiert, die zweite grün. Unter **Namen und Gehälter → Farben tauschen** könnt ihr die Zuordnung umkehren. Nach dem Speichern gilt sie auf allen Geräten. Bei einer Ausgabe kennzeichnet die Farbe, wer zahlt, bei einer Einnahme, wer sie erhält.
 
 Mit **Auf volle Euro aufrunden** neben **Neu laden** zeigt die Übersicht zum Beispiel 12,01 € als 13 € an. Ganze Eurobeträge bleiben unverändert. Die Einstellung wird für den Haushalt gespeichert und gilt nach dem Laden auf allen Geräten. Eingaben und Berechnungen bleiben unverändert. Jede Summe wird erst für die Anzeige aufgerundet und kann daher von der Summe der angezeigten Einzelbeträge abweichen.
+
+## Zugriff für weitere Personen
+
+Öffne als Administrator **Einstellungen → Geräte & Dienste → Haushaltsbudget → Konfigurieren**. Wähle die aktiven Home-Assistant-Konten aus, die das Budget nutzen dürfen. Speichere die Auswahl. Die Integration lädt sich neu. Falls der Seitenleisteneintrag fehlt, lade die Home-Assistant-Seite im jeweiligen Konto neu.
+
+| Auswahl | Berechtigungen |
+| --- | --- |
+| Keine der beiden Listen | Kein Zugriff auf Haushaltsdaten |
+| **Nur Lesen** | Alle Einkommen, Fixkosten und Ausgleichsbeträge ansehen, zwischen den drei Modellen wechseln und die Ansicht neu laden |
+| **Lesen und Bearbeiten** | Zusätzlich Namen, Gehälter, Posten, Farben und Rundung bearbeiten und Posten löschen |
+
+Administratoren behalten volle Rechte. Nur sie verwalten die Freigaben. Jedes weitere Konto darf höchstens in einer Liste stehen. Entferne es zum Widerrufen aus beiden Listen und speichere. Ein Name im Budget erteilt keine Berechtigung. Maßgeblich ist das ausgewählte Home-Assistant-Konto.
+
+Sobald ein weiteres Konto freigeschaltet ist, kann der Menüeintrag auch anderen angemeldeten Benutzern angezeigt werden. Die Integration prüft den Datenzugriff bei jedem Laden und Speichern. Bei einem Widerruf können bereits geladene Daten bis zum nächsten Abruf sichtbar bleiben.
+
+Die Freigaben liegen in den Home-Assistant-Optionen der Integration. Nach Entfernen und erneutem Einrichten musst du sie neu vergeben. Die Haushaltsdaten bleiben in der lokalen Datenbank.
 
 ## Aufbau der Übersicht
 

@@ -8,5 +8,24 @@
       }
     },
     "abort": {"already_configured": "The budget is already configured."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Household budget access",
+        "description": "Select each account at most once. Unselected accounts have no access. Administrators retain full access. Read-only access includes all income and expense details.",
+        "data": {
+          "readers": "Read only",
+          "editors": "Read and edit"
+        }
+      }
+    },
+    "error": {
+      "duplicate_user": "Select each account in only one list.",
+      "unknown_user": "A selected account is no longer available. Review your selection."
+    },
+    "abort": {
+      "no_users": "There are no active non-administrator accounts. First create an account with login access under Settings → People."
+    }
   }
 }

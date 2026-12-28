@@ -8,5 +8,24 @@
       }
     },
     "abort": {"already_configured": "Das Haushaltsbudget ist bereits eingerichtet."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zugriff auf das Haushaltsbudget",
+        "description": "Wähle jedes Konto höchstens einmal aus. Nicht ausgewählte Konten haben keinen Zugriff. Administratoren behalten volle Rechte. Bereits mit Leserechten sind alle Einkommen und Ausgaben sichtbar.",
+        "data": {
+          "readers": "Nur Lesen",
+          "editors": "Lesen und Bearbeiten"
+        }
+      }
+    },
+    "error": {
+      "duplicate_user": "Bitte wähle jedes Konto nur in einer der beiden Listen aus.",
+      "unknown_user": "Ein ausgewähltes Konto ist nicht mehr verfügbar. Bitte prüfe die Auswahl."
+    },
+    "abort": {
+      "no_users": "Es gibt keine aktiven Benutzerkonten ohne Administratorrechte. Lege zuerst unter Einstellungen → Personen ein Konto mit Anmeldung an."
+    }
   }
 }

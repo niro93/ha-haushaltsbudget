@@ -11,16 +11,17 @@ const path = require("node:path");
     const errors = [];
     page.on("pageerror", e=>errors.push(String(e)));
     let data = {names:["Person 1","Person 2"],income:[0,0],expenses:[]}, revision=0;
-    let failSave = false;
+    let failSave = false, canEdit = true;
     await page.exposeFunction("request",msg=>{
       if(msg.type==="haushaltsbudget/save"){
+        assert(canEdit,"Lesekonto hat einen Schreibbefehl gesendet");
         if(failSave) throw new Error("Speichern fehlgeschlagen");
         assert.equal(msg.revision,revision++);
         data=msg.data;
       } else assert.equal(msg.type,"haushaltsbudget/get");
       const result = JSON.parse(execFileSync(process.env.PYTHON || "python",
         ["-B",path.join(__dirname,"test_budget.py"),"--calculate"],{input:JSON.stringify(data)}));
-      return {data,result,revision};
+      return {data,result,revision,can_edit:canEdit};
     });
     page.setDefaultTimeout(4500);
     await page.setContent('<style>body{margin:0;height:100vh}</style><haushaltsbudget-panel></haushaltsbudget-panel>');
@@ -434,6 +435,56 @@ const path = require("node:path");
     assert.deepEqual(await subtotals(),["1.204,99 €","100,00 €","407,50 €","25,00 €"]);
     assert.equal(data.expenses[3].name,"Streaming");
     assert.equal(data.expenses[3].shared,false);
+    // Lesezugriff nach dem Wechsel auf ein anderes Konto.
+    canEdit = false;
+    const savedRevision = revision;
+    const login = (id,denied=false) => page.evaluate(({id,denied})=>{
+      const host=document.querySelector("haushaltsbudget-panel");
+      host.hass={themes:{darkMode:true},user:{id},callWS:denied
+        ? async()=>{throw {code:"unauthorized",message:"Kein Zugriff"};}
+        : window.request};
+    },{id,denied});
+    await login("reader");
+    await el("#access-label").waitFor();
+    assert.equal(await el("#people,#extra,.add-expense,button.item").count(),0);
+    assert(await el("#round-up").isHidden());
+    assert(await el("#round-up").isDisabled());
+    assert(await el("#categories table").isVisible());
+    assert(await el(".extra").isVisible());
+    await el(".expense").first().click();
+    assert(await el("dialog").isHidden());
+    await option("balanced").click();
+    assert.equal(await option("balanced").getAttribute("aria-pressed"),"true");
+    assert.equal(revision,savedRevision);
+    await el("#refresh").click();
+    await el("#refresh:enabled").waitFor();
+    for (const width of [320,375,1480]){
+      await page.setViewportSize({width,height:2200});
+      await setNarrow(width<768);
+      assert(await el("header,main").evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth)));
+      if(process.env.PREVIEW && width===1480){
+        await el("haushaltsbudget-panel").evaluate(e=>e.scrollTop=0);
+        await page.screenshot({path:path.join(process.env.PREVIEW,"budget-lesezugriff.png"),
+          clip:{x:0,y:0,width,height:840}});
+      }
+    }
+    await login("reader",true);
+    await el("#refresh").click();
+    await el("#error").waitFor();
+    assert.equal(await el("#view").innerText(),"");
+    assert.equal(await el("#error").innerText(),"Kein Zugriff");
+    assert.equal(await el("dialog form").count(),0);
+    canEdit=true;
+    await login("editor");
+    await el("#people").waitFor();
+    assert(await el("#round-up").isEnabled());
+    await el(".expense").first().click();
+    await el("dialog").waitFor();
+    await login("none",true);
+    await el("#error").waitFor();
+    assert.equal(await el("#view").innerText(),"");
+    assert.equal(await el("dialog form").count(),0);
+    assert.equal(revision,savedRevision);
     assert.deepEqual(errors,[]);
     console.log("OK: Kopfzeile, Spalten und Reihenfolge, Fixkosten je Person, Kategorietabelle, Hell/Dunkel, 320 px bis WQHD mit Seitenleiste");
   } finally { await browser.close(); }

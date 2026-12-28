@@ -9,6 +9,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 
 from . import storage
+from .access import EDITORS, READERS, access_level
 from .backup import BackupInProgress, database_access
 from .budget import calculate
 
@@ -40,9 +41,10 @@ async def async_setup_entry(hass, entry):
     await panel_custom.async_register_panel(
         hass, frontend_url_path=DOMAIN, webcomponent_name="haushaltsbudget-panel",
         sidebar_title="Haushaltsbudget", sidebar_icon="mdi:wallet-outline",
-        module_url=f"{URL}?v=1.1.1", require_admin=True, embed_iframe=False,
+        module_url=f"{URL}?v=1.2.0", embed_iframe=False,
+        require_admin=not (entry.options.get(READERS) or entry.options.get(EDITORS)),
     )
-    hass.data[DOMAIN] = path
+    hass.data[DOMAIN] = (path, entry)
     return True
 
 
@@ -53,26 +55,34 @@ async def async_unload_entry(hass, entry):
 
 
 @websocket_api.websocket_command({"type": f"{DOMAIN}/get"})
-@websocket_api.require_admin
 @websocket_api.async_response
 async def get_budget(hass, connection, msg):
     await _respond(hass, connection, msg, write=False)
 
 
 @websocket_api.websocket_command({"type": f"{DOMAIN}/save", "revision": int, "data": dict})
-@websocket_api.require_admin
 @websocket_api.async_response
 async def save_budget(hass, connection, msg):
     await _respond(hass, connection, msg, write=True)
 
 
 async def _respond(hass, connection, msg, *, write):
-    path = hass.data.get(DOMAIN)
-    if path is None:
-        connection.send_error(msg["id"], "unavailable", "Haushaltsbudget ist nicht aktiv.")
-        return
     try:
         async with database_access(hass):
+            current = hass.data.get(DOMAIN)
+            if current is None:
+                connection.send_error(msg["id"], "unavailable", "Haushaltsbudget ist nicht aktiv.")
+                return
+            path, entry = current
+            level = access_level(connection.user, entry.options)
+            if level is None:
+                connection.send_error(msg["id"], "unauthorized",
+                                      "Für dein Konto ist das Haushaltsbudget nicht freigegeben.")
+                return
+            if write and level != EDITORS:
+                connection.send_error(msg["id"], "unauthorized",
+                                      "Du hast nur Leserechte. Bitte neu laden.")
+                return
             if write:
                 data = msg.get("data")
                 revision = await hass.async_add_executor_job(
@@ -80,6 +90,12 @@ async def _respond(hass, connection, msg, *, write):
                 )
             else:
                 revision, data = await hass.async_add_executor_job(storage.load, path)
+            # Während des Datenbankzugriffs kann die Freigabe entzogen worden sein.
+            if (hass.data.get(DOMAIN) is not current
+                    or access_level(connection.user, entry.options) != level):
+                connection.send_error(msg["id"], "unauthorized",
+                                      "Zugriff geändert. Bitte neu laden.")
+                return
         result = calculate(data)
     except BackupInProgress:
         connection.send_error(msg["id"], "backup_busy",
@@ -92,4 +108,6 @@ async def _respond(hass, connection, msg, *, write):
                    else "Datenbankfehler. Bitte die lokale Datei prüfen.")
         connection.send_error(msg["id"], "budget_error", message)
     else:
-        connection.send_result(msg["id"], {"revision": revision, "data": data, "result": result})
+        connection.send_result(msg["id"], {
+            "revision": revision, "data": data, "result": result, "can_edit": level == EDITORS,
+        })
