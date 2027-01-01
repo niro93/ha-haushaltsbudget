@@ -8,7 +8,8 @@ from .budget import empty_budget, validate
 _SCHEMA_VERSION = 1
 _CATEGORIES = {
     "car": "Auto", "home": "Wohnung", "food": "Familienbedarf",
-    "subscription": "Abo", "insurance": "Versicherung", "other": "Sonstiges",
+    "subscription": "Abo", "insurance": "Versicherung", "provision": "Vorsorge",
+    "other": "Sonstiges",
 }
 
 
@@ -33,7 +34,6 @@ def _create_tables(db):
         kuerzel TEXT PRIMARY KEY NOT NULL,
         name TEXT NOT NULL
     )""")
-    db.executemany("INSERT INTO kategorien VALUES (?,?)", _CATEGORIES.items())
     db.execute("""CREATE TABLE fixkosten (
         position INTEGER PRIMARY KEY CHECK(position>0),
         bezeichnung TEXT NOT NULL,
@@ -92,6 +92,11 @@ def _read(db):
 
 def _write_rows(db, data, previous):
     """Positionen erhalten die Reihenfolge und gleichnamige Einträge."""
+    # Neue Kategorien auch in bestehenden Haushalten vor den Fixkosten ergänzen.
+    db.executemany(
+        "INSERT INTO kategorien (kuerzel, name) VALUES (?,?) ON CONFLICT(kuerzel) DO NOTHING",
+        _CATEGORIES.items(),
+    )
     db.executemany(
         """INSERT INTO personen (id, name, nettogehalt_cent) VALUES (?,?,?)
            ON CONFLICT(id) DO UPDATE SET name=excluded.name, nettogehalt_cent=excluded.nettogehalt_cent

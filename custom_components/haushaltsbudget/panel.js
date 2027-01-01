@@ -8,7 +8,7 @@ const editAmount = cents => (cents / 100).toFixed(2).replace(".", ",");
 const periods = {1:"Monatlich", 3:"Vierteljährlich", 6:"Halbjährlich", 12:"Jährlich"};
 const categories = {
   other:"Sonstiges", home:"Wohnung", car:"Auto", food:"Familienbedarf",
-  subscription:"Abo", insurance:"Versicherung"
+  subscription:"Abo", insurance:"Versicherung", provision:"Vorsorge"
 };
 const categoryIcons = {
   home:"M3 10 12 3l9 7v10H3z M9 20v-7h6v7",
@@ -16,6 +16,7 @@ const categoryIcons = {
   food:"M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z",
   subscription:"M4 10a8 8 0 0 1 14-3l2 2 M20 4v5h-5 M20 14a8 8 0 0 1-14 3l-2-2 M4 20v-5h5",
   insurance:"M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5Z M8.5 11.5l2.5 2.5 4.5-5",
+  provision:"M5 21h14 M12 21v-6 M12 15Q3 15 3 6Q12 6 12 15Z M12 12Q12 3 21 3Q21 12 12 12Z",
   other:"M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"
 };
 const badge = (key, label=categories[key]) => `<span class="category" data-category="${key}">
@@ -194,12 +195,14 @@ const styles = `
   [data-category=food]{--cat-ink:#a3275b;--cat-bg:#fce7f1}
   [data-category=subscription]{--cat-ink:#006672;--cat-bg:#def6f9}
   [data-category=insurance]{--cat-ink:#705300;--cat-bg:#fff4bb}
+  [data-category=provision]{--cat-ink:#416417;--cat-bg:#e9f7d3}
   [data-category=other]{--cat-ink:#475569;--cat-bg:#e9edf3}
   :host([dark]) [data-category=home]{--cat-ink:#d7baff;--cat-bg:#3f2d5a}
   :host([dark]) [data-category=car]{--cat-ink:#ffc179;--cat-bg:#503319}
   :host([dark]) [data-category=food]{--cat-ink:#ffacce;--cat-bg:#53283e}
   :host([dark]) [data-category=subscription]{--cat-ink:#8ae5ed;--cat-bg:#143e47}
   :host([dark]) [data-category=insurance]{--cat-ink:#ffe173;--cat-bg:#463d14}
+  :host([dark]) [data-category=provision]{--cat-ink:#c2ed90;--cat-bg:#30441d}
   :host([dark]) [data-category=other]{--cat-ink:#d6deea;--cat-bg:#354150}
   .category{display:inline-flex;align-items:center;justify-self:start;gap:6px;border-radius:8px;
     background:var(--cat-bg);color:var(--cat-ink);padding:5px 9px;font-size:13px;font-weight:550}

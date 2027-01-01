@@ -149,7 +149,7 @@ class BudgetTest(unittest.TestCase):
             self.assertEqual(before[key], after[key])
 
     def test_categories_show_each_payer_before_transfers(self):
-        keys = ("car", "home", "food", "subscription", "insurance", "other")
+        keys = ("car", "home", "food", "subscription", "insurance", "provision", "other")
         self.assertEqual(calculate(empty_budget())["by_category"], {k: [0, 0] for k in keys})
         for i, key in enumerate(keys, 1):
             self.data["expenses"].extend([
@@ -160,7 +160,7 @@ class BudgetTest(unittest.TestCase):
         result = calculate(self.data)
         for i, key in enumerate(keys, 1):
             self.assertEqual(result["by_category"][key], [100*i+50, 200*i])
-        self.assertEqual(result["billed"], [2400, 4200])
+        self.assertEqual(result["billed"], [3150, 5600])
 
     def test_category_columns_reconcile_fractional_months(self):
         for n in range(1, 25):
@@ -336,6 +336,24 @@ class RelationalStorageTest(unittest.TestCase):
             save(self.path, 1, self.data)
         self.assertEqual(load(self.path), (2, data))
         self.assertEqual(list(self.path.parent.glob("*.sqlite3")), [self.path])
+
+    def test_add_provision_to_existing_household(self):
+        self.data["expenses"] = [
+            row for row in self.data["expenses"] if row["category"] != "provision"
+        ]
+        rev = self.create_household()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("DELETE FROM kategorien WHERE kuerzel='provision'")
+        self.assertEqual(load(self.path), (rev, self.data))
+        self.data["expenses"].append(expense(120000, months=12, payer=1, category="provision"))
+        save(self.path, rev, self.data)
+        new_rev, data = load(self.path)
+        self.assertEqual((new_rev, data), (rev + 1, self.data))
+        self.assertEqual(calculate(data)["by_category"]["provision"], [0, 10000])
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute(
+                "SELECT name FROM kategorien WHERE kuerzel='provision'"
+            ).fetchone(), ("Vorsorge",))
 
     def test_unsupported_format_stays_untouched(self):
         with closing(sqlite3.connect(self.path)) as db, db:
